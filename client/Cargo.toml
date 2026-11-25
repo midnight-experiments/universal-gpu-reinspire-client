@@ -1,0 +1,35 @@
+[package]
+name = "ps-client"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "Apache-2.0"
+publish = false
+description = "The IPIR+SP client (load masks, make a request, decode the answer) with UniFFI bindings for Swift and Kotlin."
+
+[lib]
+crate-type = ["lib", "staticlib", "cdylib"]
+name = "ps_client"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[[bin]]
+name = "ps-native-bench"
+path = "src/bin/ps-native-bench.rs"
+required-features = ["bench"]
+
+[features]
+bindgen = ["uniffi/cli"]
+bench = []
+
+[dependencies]
+pss-ipir-core = { path = "../core", default-features = false }
+uniffi = "0.29"
+
+[dev-dependencies]
+# The round-trip test answers with the server table in process.
+pss-ipir-core = { path = "../core", features = ["server"] }
+rand_chacha = "0.3.1"

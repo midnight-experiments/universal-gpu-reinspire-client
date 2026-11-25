@@ -1,0 +1,12 @@
+[package]
+name = "ps-server"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "Apache-2.0"
+publish = false
+description = "Builds IPIR+SP tables and answers requests over plain HTTP, for the platform round trips."
+
+[dependencies]
+pss-ipir-core = { path = "../core" }
+rand_chacha = "0.3.1"

@@ -1,0 +1,52 @@
+# universal-gpu-reinspire-client: the IPIR+SP (ReInSpiring) client in Rust, one source for every platform.
+#
+#   vendor/ipir-sp/  upstream valargroup/ipir-sp crates at 791b528, unchanged (vendor/ORIGIN.md)
+#   core/            pss-ipir-core: the profile, the client and (feature `server`) the server table
+#   wasm/            pss-ipir-wasm: the C-ABI WebAssembly client for the Web (no wasm-bindgen)
+#   client/          ps-client: the client with UniFFI bindings for Swift and Kotlin; `uniffi-bindgen`, `ps-native-bench`
+#   server/          ps-server: builds test tables and answers requests over HTTP, for the platform round trips
+#   wasm-host/       ps-wasm-host: the C-ABI wasm in wasmtime (Cranelift / Pulley), for comparison only
+#
+# The platform shells live in umbra-web-client, umbra-ios-client and umbra-android-client, which consume dist/.
+[workspace]
+resolver = "2"
+members = [
+  "core",
+  "wasm",
+  "client",
+  "server",
+  "wasm-host",
+  "vendor/ipir-sp/inspiring",
+  "vendor/ipir-sp/reinspiring",
+  "vendor/ipir-sp/ipir-native-client",
+  "vendor/ipir-sp/ipir-sp",
+  "vendor/ipir-sp/simplepir-kernel",
+]
+default-members = ["core", "client", "server"]
+
+[workspace.dependencies]
+spiral-rs = { package = "valar-spiral-rs", version = "=0.5.3-rc.1" }
+
+# Upstream's release profile.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+# The C-ABI WebAssembly, as the proof of concept builds it.
+[profile.wasm]
+inherits = "release"
+lto = true
+panic = "abort"
+debug = false
+strip = "symbols"
+
+# The mobile libraries: full LTO and stripped, unwinding kept (UniFFI turns a panic into an error).
+[profile.mobile]
+inherits = "release"
+lto = true
+debug = false
+strip = "symbols"
+
+[profile.dev.package.valar-spiral-rs]
+overflow-checks = false

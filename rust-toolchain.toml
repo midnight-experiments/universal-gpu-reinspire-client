@@ -1,0 +1,5 @@
+# As the proof of concept: toolchain 1.92.0 (upstream pins 1.89; its crates build and pass on 1.92).
+[toolchain]
+channel = "1.92.0"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown", "aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-linux-android", "x86_64-linux-android"]

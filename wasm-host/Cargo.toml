@@ -1,0 +1,12 @@
+[package]
+name = "ps-wasm-host"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "Apache-2.0"
+publish = false
+description = "The C-ABI pss-ipir.wasm in an embedded runtime (wasmtime): Cranelift JIT and the Pulley interpreter (what iOS would need: no JIT)."
+
+[dependencies]
+wasmtime = { version = "36", default-features = false, features = ["runtime", "cranelift", "pulley", "std"] }
+getrandom = "0.2"
