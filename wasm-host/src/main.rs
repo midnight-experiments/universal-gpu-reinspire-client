@@ -1,4 +1,4 @@
-//! The same round trip as the Web page, with the C-ABI `pss-ipir.wasm` run by wasmtime on the host.
+//! The same round trip as the Web page, with the C-ABI `ipir-sp-client.wasm` run by wasmtime on the host.
 //!
 //!   ps-wasm-host <wasm file> <cranelift|pulley> [http://127.0.0.1:8787] [requests per table]
 //!
@@ -36,19 +36,12 @@ fn field<'a>(obj: &'a str, key: &str) -> &'a str {
     rest[..rest.find([',', '}']).unwrap()].trim_matches('"')
 }
 
-fn unhex(s: &str) -> Vec<u8> {
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-        .collect()
-}
-
 struct Wasm {
     store: Store<()>,
     memory: Memory,
     alloc: TypedFunc<u32, u32>,
     dealloc: TypedFunc<(u32, u32), ()>,
-    client_new: TypedFunc<(u32, u32, u32, u32, u32, u32), u32>,
+    client_new: TypedFunc<(u32, u32, u32, u32), u32>,
     request_new: TypedFunc<(u32, u32, u32, u32), u32>,
     decode: TypedFunc<(u32, u32, u32, u32, u32, u32), i32>,
     request_free: TypedFunc<u32, ()>,
@@ -123,15 +116,11 @@ fn main() {
             field(obj, "cols").parse::<u32>().unwrap(),
         );
         let masks = http(&base, "GET", &format!("/t/{name}/masks"), b"");
-        let (s, k, m) = (
-            w.put(&unhex(field(obj, "seed"))),
-            w.put(&unhex(field(obj, "snapshot"))),
-            w.put(&masks),
-        );
+        let m = w.put(&masks);
         let t = Instant::now();
         let client = w
             .client_new
-            .call(&mut w.store, (rows, cols, s, k, m, masks.len() as u32))
+            .call(&mut w.store, (rows, cols, m, masks.len() as u32))
             .unwrap();
         let load_ms = t.elapsed().as_secs_f64() * 1e3;
         assert_ne!(client, 0);

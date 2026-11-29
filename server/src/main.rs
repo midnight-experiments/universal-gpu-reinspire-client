@@ -4,14 +4,15 @@
 //!   ps-server [--port 8787] [--web DIR] [--reports FILE] [--table ROWSxCOLS]...   (default table: 2048x2048)
 //!
 //! Routes (a table is named `ROWSxCOLS`):
-//!   GET  /tables                  JSON list of the tables' setups (rows, cols, seed, snapshot, id, byte lengths)
+//!   GET  /tables                  JSON list of the tables (rows, cols, setup identifier, byte lengths)
 //!   GET  /t/{name}/masks          the published masks
 //!   GET  /t/{name}/row/{n}        the expected row, `u16` little-endian (for the byte-for-byte check)
 //!   POST /t/{name}/answer         body: one request; answer: its response
 //!   POST /report                  body: one JSON line, appended to the reports file and printed
 //!   GET  /{path}                  a file of the web folder
 
-use pss_ipir_core::{BuildOptions, ServerTable, TableSetup, profile};
+use ipir_sp::native::NativeServer;
+use ipir_sp_client::{TableSetup, profile};
 use rand_chacha::{
     ChaCha20Rng,
     rand_core::{RngCore, SeedableRng},
@@ -21,15 +22,13 @@ use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::time::Instant;
 
-const SEED: [u8; 32] = [11; 32];
-const SNAPSHOT: [u8; 32] = [12; 32];
-
 struct Table {
     name: String,
     rows: usize,
     cols: usize,
     cells: Vec<u16>,
-    server: ServerTable,
+    id: [u8; 32],
+    server: NativeServer,
     masks: Vec<u8>,
 }
 
@@ -40,20 +39,19 @@ fn hex(bytes: &[u8]) -> String {
 fn build(rows: usize, cols: usize) -> Table {
     let mut rng = ChaCha20Rng::seed_from_u64((rows * cols) as u64);
     let cells: Vec<u16> = (0..rows * cols).map(|_| rng.next_u32() as u16).collect();
-    let setup = TableSetup::new(rows, cols, SEED, SNAPSHOT).expect("shape");
+    // The setup of the profile `ipir-sp-1`: it depends on the rows, with zero seed and snapshot (the client crate).
+    let setup = TableSetup::new(rows, cols).expect("shape");
+    let id = setup.id();
     let t = Instant::now();
-    let (server, masks, report) = ServerTable::build(setup, cells.clone(), &BuildOptions::default()).expect("build");
-    eprintln!(
-        "built {rows}x{cols} in {:?} (masks {} bytes, phase error 2^{:.2})",
-        t.elapsed(),
-        masks.len(),
-        report.max_phase_error_log2()
-    );
+    let server = NativeServer::build(setup.into_native(), cells.clone()).expect("build");
+    let masks = server.published().to_bytes();
+    eprintln!("built {rows}x{cols} in {:?} (masks {} bytes)", t.elapsed(), masks.len());
     Table {
         name: format!("{rows}x{cols}"),
         rows,
         cols,
         cells,
+        id,
         server,
         masks,
     }
@@ -61,13 +59,11 @@ fn build(rows: usize, cols: usize) -> Table {
 
 fn setup_json(t: &Table) -> String {
     format!(
-        r#"{{"name":"{}","rows":{},"cols":{},"seed":"{}","snapshot":"{}","id":"{}","masksBytes":{},"requestBytes":{},"responseBytes":{}}}"#,
+        r#"{{"name":"{}","rows":{},"cols":{},"id":"{}","masksBytes":{},"requestBytes":{},"responseBytes":{}}}"#,
         t.name,
         t.rows,
         t.cols,
-        hex(&SEED),
-        hex(&SNAPSHOT),
-        hex(&t.server.id()),
+        hex(&t.id),
         t.masks.len(),
         profile::request_bytes(t.rows),
         profile::response_bytes(t.cols)
@@ -141,7 +137,7 @@ fn handle(mut stream: TcpStream, tables: &[Table], web: &PathBuf, reports: &Path
                 ("POST", ["answer"]) => {
                     let start = Instant::now();
                     match t.server.respond(&body) {
-                        Ok(answer) => {
+                        Ok((answer, _)) => {
                             eprintln!(
                                 "{}: answered a {}-byte request in {:?}",
                                 t.name,

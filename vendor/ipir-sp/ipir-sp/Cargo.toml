@@ -21,6 +21,9 @@ log = "0.4.20"
 clap = { version = "4.5.0", features = ["derive"], optional = true }
 fastrand = "2.0.0"
 rayon = "1"
+# UmbraDB patch 0005: a column block's packing state read back from bytes, into an anonymous mapping for
+# `reinspiring::prepared_native::read` (already a dependency of `reinspiring`).
+memmap2 = "0.9"
 serde = { version = "1.0.160", features = ["derive"] }
 serde_json = "1.0"
 sha1 = "0.10.6"
@@ -37,6 +40,11 @@ cuda = ["simplepir-kernel/cuda"]
 experimental-key-reuse = []
 experimental-params = []
 native-reinspiring = []
+# UmbraDB patch 0002: forwards `reinspiring`'s faster block compile (off by default).
+fast-block-compile = ["reinspiring/fast-block-compile"]
+# UmbraDB patch 0003: two read-only accessors that only UmbraDB's checks of the patches use
+# (`NativeServer::stored_cells`, `NativeServerBlock::preprocessed`), off in every other build.
+checks = []
 http_server = ["dep:actix-web"]
 http_client = ["dep:reqwest"]
 

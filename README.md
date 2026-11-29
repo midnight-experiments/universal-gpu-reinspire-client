@@ -1,28 +1,45 @@
 # universal-gpu-reinspire-client
 
-The client side of IPIR+SP (the ReInSpiring private information retrieval of `valargroup/ipir-sp`): load a table's
-published masks, build the query for one row, and decode the server's answer. It is written once in Rust and built
-for every platform:
+The wallet's side of UmbraDB's private sync, written once in Rust and built for every platform:
+
+- **The IPIR+SP client** (the ReInSpiring private information retrieval of `valargroup/ipir-sp`, profile
+  `ipir-sp-1`): load a table's published masks, build the request for one row, and decode the server's answer.
+- **The scan**: the test of every entry of the public commitments file against the wallet's key, on the CPU (the
+  ledger's own Rust as WebAssembly) and on the GPU (WebGPU). See [`scan/`](scan/README.md).
 
 | Platform | Shell | Output (`dist/`) | Consumer |
 |---|---|---|---|
-| Web (browser, Node) | `wasm/`: C-ABI exports, one host import for randomness, no wasm-bindgen | `web/pss-ipir.wasm` | [`umbra-web-client`](https://github.com/midnight-experiments/umbra-web-client) |
-| iOS | `client/`: UniFFI bindings for Swift | `ios/ps_clientFFI.xcframework`, `ios/ps_client.swift` | [`umbra-ios-client`](https://github.com/midnight-experiments/umbra-ios-client) |
-| Android | `client/`: UniFFI bindings for Kotlin (JNA) | `android/jniLibs/<abi>/libps_client.so`, `android/kotlin/…/ps_client.kt` | [`umbra-android-client`](https://github.com/midnight-experiments/umbra-android-client) |
+| Web (browser, Node) | `wasm/`: C-ABI exports, one host import for randomness, no wasm-bindgen | `web/ipir-sp-client.wasm` | [`umbra-web-client`](https://github.com/midnight-experiments/umbra-web-client) |
+| Web, the scan | `scan/`: the kernel's WebAssembly, its wrapper and the WebGPU scan | `web/pss-kernel.wasm`, `web/scan/web/`, `web/scan/webgpu/` | [`umbra-web-client`](https://github.com/midnight-experiments/umbra-web-client) |
+| iOS | `uniffi/`: UniFFI bindings for Swift | `ios/ps_clientFFI.xcframework`, `ios/ps_client.swift` | [`umbra-ios-client`](https://github.com/midnight-experiments/umbra-ios-client) |
+| Android | `uniffi/`: UniFFI bindings for Kotlin (JNA) | `android/jniLibs/<abi>/libps_client.so`, `android/kotlin/…/ps_client.kt` | [`umbra-android-client`](https://github.com/midnight-experiments/umbra-android-client) |
 
-Both shells are thin: `wasm/src/lib.rs` and `client/src/lib.rs` call `core/` (`pss-ipir-core`), which wraps the
-upstream crates in `vendor/ipir-sp/` (at `791b528`, unchanged; see `vendor/ORIGIN.md`). `core/` and `wasm/` come
-unchanged from the private shielded sync proof of concept (`poc-dust-sync`, `examples/private-shielded-sync/ipir/`).
-The wasm built here is bit-identical to that proof of concept's (`reference/pss-ipir.wasm.sha256`).
+Both shells are thin: `wasm/src/lib.rs` and `uniffi/src/lib.rs` call `client/` (`ipir-sp-client`), which wraps the
+upstream crates in `vendor/ipir-sp/` (at `791b528`, with the patches of `patches/`). `client/`, `wasm/`, `patches/`
+and `vendor/` are UmbraDB's own, unchanged, and the WebAssembly built here has the bytes of UmbraDB's
+(`reference/ipir-sp-client.wasm.sha256`). [`ORIGIN.md`](ORIGIN.md) says where each file comes from.
 
-The profile is fixed: ring 2,048, q = 2^54, 16-bit cells, tables of `rows × cols` cells (multiples of 2,048, at most
-32,768 rows). One request reads one whole row. Each request carries a fresh secret and key from the platform's
-cryptographic source.
+## The profile `ipir-sp-1`
 
-## The API the bindings expose (`client/src/lib.rs`)
+- Ring 2,048, q = 2^54, 16-bit cells. A table is `rows × cols` cells, both multiples of 2,048, at most 32,768 rows and
+  2^30 cells. One request reads one whole row.
+- **A table's setup depends on its rows alone** (zero seed and snapshot, no column count), so the request for a row
+  has the same bytes whatever the table's width. Decoding needs the width.
+- Each request carries a fresh secret and key from the platform's cryptographic source.
+- An answer is decoded only when it names the table's setup and carries the SHA-256 of the request it answers.
+  Nothing authenticates its body: the caller checks the decoded cells against something it trusts.
+- The wire formats and the WebAssembly's interface are in [`docs/ipir-sp/`](docs/ipir-sp/): `request-and-answer.md`,
+  `setup-identifier.md`, `wasm-client.md`.
+
+**Changed from the first version of this repository** (the proof of concept's `pss-ipir-core`): a setup took a seed
+and a snapshot digest and depended on the column count; the WebAssembly was `pss-ipir.wasm` and gave out pointers,
+where `ipir-sp-client.wasm` gives opaque handles and checks every draw of randomness. The iOS and Android shells
+still call the earlier constructor and have not been moved to this one.
+
+## The API the bindings expose (`uniffi/src/lib.rs`)
 
 ```text
-PsClient(rows, cols, seed: 32 bytes, snapshot: 32 bytes, masks)    expand the setup, load the masks
+PsClient(rows, cols, masks)                                         expand the setup, load the masks
 PsClient.setupId() -> 32 bytes
 PsClient.request(row) -> PsRequest                                  fresh secret; PsRequest.bytes() is sent
 PsClient.decode(request, answer) -> bytes                           the row, u16 little-endian (2 × cols bytes)
@@ -36,16 +53,18 @@ Rust 1.92.0 with the targets in `rust-toolchain.toml` (rustup installs them). Bu
 `JOBS` to change the job count.
 
 ```sh
-scripts/test.sh            # cargo fmt --check, the round-trip tests (server table in process), the wasm digest check
-scripts/build-web.sh       # dist/web/pss-ipir.wasm, checked against reference/pss-ipir.wasm.sha256
+scripts/test.sh            # cargo fmt --check, the client's tests and vectors, the round trips, the wasm digest check
+scripts/build-web.sh       # dist/web/: ipir-sp-client.wasm (checked against reference/), the scan kernel and sources
 scripts/build-ios.sh       # dist/ios/ (needs Xcode)
 scripts/build-android.sh   # dist/android/ (needs cargo-ndk and ANDROID_NDK_HOME; NDK r27c used)
 scripts/build-server.sh    # target/release/ps-server, which the platform round trips answer with
+scan/kernel/build.sh --check   # rebuilds the scan kernel in Docker and compares it with the committed one
 ```
 
 ## The test server (`server/`)
 
-`ps-server` builds tables of random cells (fixed seeds) with the native server code and answers over plain HTTP:
+`ps-server` builds tables of random cells (fixed seeds) with upstream's server over the profile's setup, and answers
+over plain HTTP:
 
 ```text
 ps-server [--port 8787] [--web DIR] [--reports FILE] [--table ROWSxCOLS]...
@@ -54,7 +73,8 @@ POST /report (one JSON line, appended to the reports file), GET /{file} (from --
 ```
 
 It is a test harness only: no TLS, one connection at a time. The platform repositories start it, run their round
-trip against it, and check that every decoded row equals `/row/{n}` byte for byte.
+trip against it, and check that every decoded row equals `/row/{n}` byte for byte. It is not UmbraDB's server, which
+answers tables by capacity and height and is not in this repository.
 
 ## Also here
 
@@ -62,6 +82,9 @@ trip against it, and check that every decoded row equals `/row/{n}` byte for byt
 - `ps-wasm-host` (`cargo build --release -p ps-wasm-host`): the C-ABI wasm run by wasmtime 36, with Cranelift (JIT)
   or Pulley (interpreter, as an iOS app would have to). It was measured at 40–55× native for Pulley, which is why the
   mobile platforms use UniFFI rather than an embedded wasm runtime.
+
+The results below are of 2026-11-25, measured with the first version of the client (`pss-ipir.wasm`). They have not
+been measured again with this one.
 
 <!-- common: start (the same section in all four repositories) -->
 ## The four repositories
@@ -122,5 +145,6 @@ Every report, the timings of each run and the build steps are in
 
 ## Licence
 
-The upstream crates are `MIT OR Apache-2.0` (`vendor/LICENSE-MIT`, `vendor/LICENSE-APACHE`). The rest is Apache-2.0,
-as each crate's `Cargo.toml` declares.
+The upstream crates are `MIT OR Apache-2.0` (`vendor/LICENSE-MIT`, `vendor/LICENSE-APACHE`). The rest is Apache-2.0
+(`LICENSE`), as each crate's `Cargo.toml` declares; `NOTICE` names what comes from UmbraDB, from upstream and from
+the Midnight ledger's crates.

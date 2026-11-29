@@ -1525,6 +1525,7 @@ dependencies = [
  "inspiring",
  "ipir-native-client",
  "log",
+ "memmap2",
  "rand 0.9.4",
  "rand_chacha 0.3.1",
  "rayon",
@@ -1537,6 +1538,28 @@ dependencies = [
  "simplepir-kernel",
  "valar-spiral-rs",
  "zeroize",
+]
+
+[[package]]
+name = "ipir-sp-client"
+version = "0.0.0"
+dependencies = [
+ "ipir-native-client",
+ "ipir-sp",
+ "ipir-sp-client",
+ "rand_chacha 0.3.1",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "ipir-sp-wasm"
+version = "0.0.0"
+dependencies = [
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
+ "ipir-sp-client",
+ "sha2",
 ]
 
 [[package]]
@@ -2002,7 +2025,8 @@ dependencies = [
 name = "ps-client"
 version = "0.1.0"
 dependencies = [
- "pss-ipir-core",
+ "ipir-sp",
+ "ipir-sp-client",
  "rand_chacha 0.3.1",
  "uniffi",
 ]
@@ -2011,7 +2035,8 @@ dependencies = [
 name = "ps-server"
 version = "0.1.0"
 dependencies = [
- "pss-ipir-core",
+ "ipir-sp",
+ "ipir-sp-client",
  "rand_chacha 0.3.1",
 ]
 
@@ -2021,30 +2046,6 @@ version = "0.1.0"
 dependencies = [
  "getrandom 0.2.17",
  "wasmtime",
-]
-
-[[package]]
-name = "pss-ipir-core"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "ipir-native-client",
- "ipir-sp",
- "rand_chacha 0.3.1",
- "rayon",
- "reinspiring",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "pss-ipir-wasm"
-version = "0.1.0"
-dependencies = [
- "getrandom 0.2.17",
- "getrandom 0.3.4",
- "pss-ipir-core",
- "sha2",
 ]
 
 [[package]]

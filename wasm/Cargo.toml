@@ -1,24 +1,30 @@
+# The wallet's WebAssembly (../README.md; its ABI in docs/private-sync/ipir-sp/wasm-client.md): the client half
+# (`../client/`) behind a C ABI, built for `wasm32-unknown-unknown` by `../build.sh wasm` into `ipir-sp-client.wasm`,
+# which is committed with its SHA-256.
+#
+# The faster block compile (`fast-block-compile`) stays off here, as in `../client/`: nothing in this crate's graph
+# turns it on, and `build.sh` builds this crate alone (`-p ipir-sp-wasm`), so no other crate's features join it.
 [package]
-name = "pss-ipir-wasm"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.92"
+name = "ipir-sp-wasm"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.89"
 license = "Apache-2.0"
 publish = false
-description = "The wallet's IPIR+SP as WebAssembly: C-ABI exports, one host import for randomness."
+description = "The wallet's IPIR+SP client as WebAssembly: a C ABI and one host import for randomness"
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-pss-ipir-core = { path = "../core", default-features = false }
+ipir-sp-client = { path = "../client" }
 
-# Both `getrandom` majors in the tree need a source on wasm32-unknown-unknown; both call the one host import
+# Both `getrandom` majors in the graph need a source on wasm32-unknown-unknown; both call the one host import
 # `env.fill_random` (src/lib.rs). `build.sh wasm` passes `--cfg getrandom_backend="custom"` for 0.3.
-#   0.2 <- rand 0.8 / rand_core 0.6 (rand_chacha, inspiring, reinspiring, valar-spiral-rs)
-#   0.3 <- rand 0.9 `os_rng` (ipir-native-client: the secret of each request)
+#   0.2 <- rand 0.8 / rand_core 0.6 (spiral-rs's NTT tables, through `thread_rng`)
+#   0.3 <- rand 0.9 `os_rng` (ipir-native-client: the randomness of each request)
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 getrandom02 = { package = "getrandom", version = "0.2", features = ["custom"] }
 getrandom03 = { package = "getrandom", version = "0.3" }
-# The fingerprint of the previous draw, so that a host giving the same bytes twice is refused (src/lib.rs, review F8).
+# The digest of the previous draw, so that a host giving the same bytes twice in a row is refused (src/lib.rs).
 sha2 = "0.10"

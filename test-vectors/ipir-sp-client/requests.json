@@ -1,0 +1,96 @@
+{
+  "description": "Requests of the IPIR+SP profile ipir-sp-1 built from fixed randomness (docs/private-sync/ipir-sp/wasm-client.md). For each: the table's rows, the row read, the 32 bytes of randomness the request draws (SHA-256 of ASCII ipir-sp-client/vector/, then rows and row as u64 little-endian), the setup identifier, and the request: its length, its SHA-256, its first 64 bytes and its last 32 bytes, in hex. A request does not depend on the table's column count.",
+  "profile": "ipir-sp-1",
+  "requests": [
+    {
+      "firstBytes": "524e5133e3c3440da6949391aa12bd4a4f981ec2aa2e17062a6da0b05bd035cfad20161ed2701cdaf6a50f5e85c84551fde4d8159aadc70dc76670dbbde063a0",
+      "lastBytes": "82cb3e3c48be2d1386ec168d98a63a18045334d428869a01acb586d013e3ad59",
+      "length": 40228,
+      "randomness": "65444c2cb801591530e1d2c4c0e0c32811a6fe499ba9988d110a01e511e1e405",
+      "row": 0,
+      "rows": 2048,
+      "setupId": "e3c3440da6949391aa12bd4a4f981ec2aa2e17062a6da0b05bd035cfad20161e",
+      "sha256": "91212b8dda5fa8e2b139cc0a52b28bc877e4206576603648a80c5a37472f09ed"
+    },
+    {
+      "firstBytes": "524e5133e3c3440da6949391aa12bd4a4f981ec2aa2e17062a6da0b05bd035cfad20161e5c139c6d2d324204b125c4c4fdbe88fc36f731989eb689445a098c98",
+      "lastBytes": "2a8cb7986ba45f51822e82493aeda6b7b526f99715ecf294e2e5b7a30585cb7e",
+      "length": 40228,
+      "randomness": "f5068fa46109b72c3cc57767a86c7d4ef2e0edc70eff56677ccf6f66f3fce5f6",
+      "row": 1025,
+      "rows": 2048,
+      "setupId": "e3c3440da6949391aa12bd4a4f981ec2aa2e17062a6da0b05bd035cfad20161e",
+      "sha256": "8af688699f36f276d00280185e5d63715394accbe230158d8eba0fd038c9de31"
+    },
+    {
+      "firstBytes": "524e5133e3c3440da6949391aa12bd4a4f981ec2aa2e17062a6da0b05bd035cfad20161e5c10626607587fa3037972e1c3811de105ee8ee9af7afd2ad916393e",
+      "lastBytes": "d41d62dbb5c4c1fae4dae157e43c23a0415f9109068e2e65a06fb66ada31a40f",
+      "length": 40228,
+      "randomness": "07dba9e6fdcb98ff08b7e79873589bbf993612cff741c058d33a707d2b19264d",
+      "row": 2047,
+      "rows": 2048,
+      "setupId": "e3c3440da6949391aa12bd4a4f981ec2aa2e17062a6da0b05bd035cfad20161e",
+      "sha256": "e3054b6d37a651ef6bd517e0cfb4b8245215f8849b64fd8d9a8a5d420bad7faf"
+    },
+    {
+      "firstBytes": "524e5133b0d78abc29dcfc16bb461ec8f4b254ec670098d8e10b91b5d7a78ac43033ea6abab149c70b6c0673c7e48eb057d328f7c5b36fc575548043d760bd38",
+      "lastBytes": "41cb28d48459e4063207a76f30688631e6bf2f6e321d299cc362e2b883a51928",
+      "length": 77860,
+      "randomness": "9ceae7d17a6d9d388bd14d5c759c22d40814abc52be05082cb73d3134242879b",
+      "row": 0,
+      "rows": 8192,
+      "setupId": "b0d78abc29dcfc16bb461ec8f4b254ec670098d8e10b91b5d7a78ac43033ea6a",
+      "sha256": "314a301de423cc03c3d94c365e1b1cd9d7bf33d5b5c90368d1ab46d57e0bdc83"
+    },
+    {
+      "firstBytes": "524e5133b0d78abc29dcfc16bb461ec8f4b254ec670098d8e10b91b5d7a78ac43033ea6ab79e631c3d958a42819cc91042cb6adc96b97a7d7842f9b6a4ee0153",
+      "lastBytes": "46d3e7360111a52715228383eabca5fecd66e923aff34feda0e307447664106a",
+      "length": 77860,
+      "randomness": "989babfd30e260734358517dbdf6ee8afc43ba4d668941a4f05acc77f0c5ffd1",
+      "row": 4097,
+      "rows": 8192,
+      "setupId": "b0d78abc29dcfc16bb461ec8f4b254ec670098d8e10b91b5d7a78ac43033ea6a",
+      "sha256": "6b3c8ee9434028bd48e703ada1a6a19e1fb839166679bfd2682bccf0562d75cb"
+    },
+    {
+      "firstBytes": "524e5133b0d78abc29dcfc16bb461ec8f4b254ec670098d8e10b91b5d7a78ac43033ea6a8caeb36948c097264a853a01c91d15da59cd2472b8cb06f2bdf14ad8",
+      "lastBytes": "395c4ce1c82ce4a273f2861711fead5a228156c18c08eb0ecc0aa3789fc1a1f0",
+      "length": 77860,
+      "randomness": "eab4bac21485c73e48318173c17c718b42917fea36150858cd2b50e3052ff812",
+      "row": 8191,
+      "rows": 8192,
+      "setupId": "b0d78abc29dcfc16bb461ec8f4b254ec670098d8e10b91b5d7a78ac43033ea6a",
+      "sha256": "25f51843534ae8599782c50dfee90e17672c30772a19646a62d5a241d886dff8"
+    },
+    {
+      "firstBytes": "524e51334d806fa4c104699c351b93439ab71f62df213fc6ad9859cdbd16816eda58530367b59dcdbef5fe3f1dbd42b003c9019e854eececcfe2ecae2caf94f2",
+      "lastBytes": "a5a071a10caadfa5bedcf2d14be4f6239a75dbc289f7715d448df58f5ef1612f",
+      "length": 228388,
+      "randomness": "89c8fde4b87c6ff50d9fd1c471b00c2650826df0d032a16b6420f7ba4b316e3d",
+      "row": 0,
+      "rows": 32768,
+      "setupId": "4d806fa4c104699c351b93439ab71f62df213fc6ad9859cdbd16816eda585303",
+      "sha256": "c57bf74a186f6479de13e851609fcc7094dbb2dfe81d3dee5c1d1c9f4daad5a1"
+    },
+    {
+      "firstBytes": "524e51334d806fa4c104699c351b93439ab71f62df213fc6ad9859cdbd16816eda5853033e800d6b90f45f966d56b84417220ab6cdbc0c5241e13a1c4d475d2e",
+      "lastBytes": "8ccb20872024e255fe7fde39776b427bcbd8e55f7e8369ae91df9eb1f6925442",
+      "length": 228388,
+      "randomness": "392897d06cbd1585c4d872e17d2306d52757481908e788226b14d601ce274c41",
+      "row": 16385,
+      "rows": 32768,
+      "setupId": "4d806fa4c104699c351b93439ab71f62df213fc6ad9859cdbd16816eda585303",
+      "sha256": "1d8a3c0c40d4ff5e0b895a0d838ad16c41634da773a32b2fe58c39b065aeb4be"
+    },
+    {
+      "firstBytes": "524e51334d806fa4c104699c351b93439ab71f62df213fc6ad9859cdbd16816eda585303d1a483b11bbe2fc8149abbd2cac0025dd017255e107eb4f1de155fee",
+      "lastBytes": "ab46d58806fb0f94b07e257225a5d35c00016edc576a2a9da1dbb91ab5b0fd0b",
+      "length": 228388,
+      "randomness": "a809469f8f1c74d79aa0bf70db153d7f0791e154c62ee00275450464fbfdebc6",
+      "row": 32767,
+      "rows": 32768,
+      "setupId": "4d806fa4c104699c351b93439ab71f62df213fc6ad9859cdbd16816eda585303",
+      "sha256": "7d4b9f7803c40f49105ba616a93255a707d24c3745a3c31ee34ade3640843ef5"
+    }
+  ]
+}

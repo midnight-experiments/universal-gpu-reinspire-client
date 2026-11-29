@@ -1,0 +1,371 @@
+{
+  "description": "Tables of the IPIR+SP profile ipir-sp-1, each with its published masks, and for three rows of each a request built from fixed randomness (as in requests.json), the server's answer, and the row's true cells (docs/private-sync/ipir-sp/wasm-client.md). Cell (row, col) of every table is the low 16 bits of lowbias32(col * rows + row). Masks and answers are the .bin files named; cellsSha256 is the SHA-256 of the row's cells as u16 little-endian; firstCells and lastCells are its first and last four cells.",
+  "profile": "ipir-sp-1",
+  "tables": [
+    {
+      "cols": 2048,
+      "masks": "masks-2048x2048.bin",
+      "masksBytes": 14884,
+      "masksSha256": "d34b7a6c8dcbe41bc379f033ceb8787a8f05a13282a27a28e2b94a295d925026",
+      "reads": [
+        {
+          "answer": "answer-2048x2048-row-0.bin",
+          "answerBytes": 5700,
+          "answerSha256": "93d15b430423a29177b760a925f7372715e593515b971e46c4d848996e7bece1",
+          "cellsSha256": "0afbda22fe8081d8cc22abf274cc18bca89bd7f08b0425e186c1461e27e8ea89",
+          "firstCells": [
+            0,
+            58255,
+            57832,
+            65061
+          ],
+          "lastCells": [
+            52148,
+            49154,
+            7979,
+            43361
+          ],
+          "randomness": "65444c2cb801591530e1d2c4c0e0c32811a6fe499ba9988d110a01e511e1e405",
+          "requestSha256": "91212b8dda5fa8e2b139cc0a52b28bc877e4206576603648a80c5a37472f09ed",
+          "row": 0
+        },
+        {
+          "answer": "answer-2048x2048-row-1025.bin",
+          "answerBytes": 5700,
+          "answerSha256": "1bc42f1a39596488135cb01f1ad54ce9022c442123386ac541ce8237ba3363c3",
+          "cellsSha256": "668eec6173cfa474d348db238b03c02ec18cb4db7021a0f68e76528ce0963566",
+          "firstCells": [
+            43911,
+            43079,
+            40245,
+            54360
+          ],
+          "lastCells": [
+            59522,
+            57889,
+            42584,
+            42181
+          ],
+          "randomness": "f5068fa46109b72c3cc57767a86c7d4ef2e0edc70eff56677ccf6f66f3fce5f6",
+          "requestSha256": "8af688699f36f276d00280185e5d63715394accbe230158d8eba0fd038c9de31",
+          "row": 1025
+        },
+        {
+          "answer": "answer-2048x2048-row-2047.bin",
+          "answerBytes": 5700,
+          "answerSha256": "1f0fd588a92513aa36409e1e2c32db7d5e3f2039cce9a903bf8b095dbeec14aa",
+          "cellsSha256": "a8fcd474cbe3c032f87b67998ce75c2fa6e5cc91bc3a09461072cd14802cd07e",
+          "firstCells": [
+            48867,
+            10740,
+            334,
+            40099
+          ],
+          "lastCells": [
+            24454,
+            36229,
+            44452,
+            54411
+          ],
+          "randomness": "07dba9e6fdcb98ff08b7e79873589bbf993612cff741c058d33a707d2b19264d",
+          "requestSha256": "e3054b6d37a651ef6bd517e0cfb4b8245215f8849b64fd8d9a8a5d420bad7faf",
+          "row": 2047
+        }
+      ],
+      "rows": 2048,
+      "setupId": "e3c3440da6949391aa12bd4a4f981ec2aa2e17062a6da0b05bd035cfad20161e"
+    },
+    {
+      "cols": 4096,
+      "masks": "masks-2048x4096.bin",
+      "masksBytes": 29732,
+      "masksSha256": "235360cac04bf88d60f915e681a5b407c7a29cf8999845a498a2cabe6d0724f4",
+      "reads": [
+        {
+          "answer": "answer-2048x4096-row-0.bin",
+          "answerBytes": 11332,
+          "answerSha256": "640a0b8457b9d52e16323a3a6d1f3f634f40a02cc4cacee40518fecf4521ad72",
+          "cellsSha256": "8cebbc42ba29ca68a2c1d2a2590ff7b61d4f167c5964c9df515f984f47c8e998",
+          "firstCells": [
+            0,
+            58255,
+            57832,
+            65061
+          ],
+          "lastCells": [
+            11528,
+            37188,
+            7323,
+            45897
+          ],
+          "randomness": "65444c2cb801591530e1d2c4c0e0c32811a6fe499ba9988d110a01e511e1e405",
+          "requestSha256": "91212b8dda5fa8e2b139cc0a52b28bc877e4206576603648a80c5a37472f09ed",
+          "row": 0
+        },
+        {
+          "answer": "answer-2048x4096-row-1025.bin",
+          "answerBytes": 11332,
+          "answerSha256": "bae10a1ef36048d9e0cdb6841174999d2e83c5775ae5c6a913e7bfab2e5f6a72",
+          "cellsSha256": "165027703f1267cbff722bddaed6cb3ea77d532a172690ccafda7f8444b4c519",
+          "firstCells": [
+            43911,
+            43079,
+            40245,
+            54360
+          ],
+          "lastCells": [
+            61942,
+            31403,
+            21386,
+            11874
+          ],
+          "randomness": "f5068fa46109b72c3cc57767a86c7d4ef2e0edc70eff56677ccf6f66f3fce5f6",
+          "requestSha256": "8af688699f36f276d00280185e5d63715394accbe230158d8eba0fd038c9de31",
+          "row": 1025
+        },
+        {
+          "answer": "answer-2048x4096-row-2047.bin",
+          "answerBytes": 11332,
+          "answerSha256": "4a33e5e447d742e77b7135b576d504b3bdaefa87204630aad231adc05824d8bf",
+          "cellsSha256": "966139f1eeee45d649e9f83c6819118c01d5586f3fa0b882b616ee3733c0d7d0",
+          "firstCells": [
+            48867,
+            10740,
+            334,
+            40099
+          ],
+          "lastCells": [
+            51859,
+            32863,
+            29812,
+            43287
+          ],
+          "randomness": "07dba9e6fdcb98ff08b7e79873589bbf993612cff741c058d33a707d2b19264d",
+          "requestSha256": "e3054b6d37a651ef6bd517e0cfb4b8245215f8849b64fd8d9a8a5d420bad7faf",
+          "row": 2047
+        }
+      ],
+      "rows": 2048,
+      "setupId": "e3c3440da6949391aa12bd4a4f981ec2aa2e17062a6da0b05bd035cfad20161e"
+    },
+    {
+      "cols": 8192,
+      "masks": "masks-4096x8192.bin",
+      "masksBytes": 59428,
+      "masksSha256": "49b8e3a327b41b75c8c8698462cc3d86c1c33ebbd7be1195cbc7dfde840230df",
+      "reads": [
+        {
+          "answer": "answer-4096x8192-row-0.bin",
+          "answerBytes": 22596,
+          "answerSha256": "a46d3a2565934337c415de9c55b1a9257cbc246ace285cd1e9911cfa4a93c595",
+          "cellsSha256": "65812098f2ee05f7cbdcb84f7d8f692c50f4b5611ce4daeb4318fc6ab314cb03",
+          "firstCells": [
+            0,
+            57832,
+            12781,
+            64586
+          ],
+          "lastCells": [
+            56597,
+            29828,
+            52135,
+            33510
+          ],
+          "randomness": "ee41a6baaef6ea5cfd1c2d452f384556a4495cb0a370ee61658ffbecc286a0da",
+          "requestSha256": "1b19e30bebd99490f335759f1cb025d6c24105db966157d8878c450d678b9215",
+          "row": 0
+        },
+        {
+          "answer": "answer-4096x8192-row-2049.bin",
+          "answerBytes": 22596,
+          "answerSha256": "d350a2fb681b994e2af40efc94eb20d0180e33b1e7ec0170edc9c0ae8cad052f",
+          "cellsSha256": "a828625bb74980064bf4b11d35f3f94aaf75de8dc5ec5eee51c90b65761b59bc",
+          "firstCells": [
+            52650,
+            58865,
+            14699,
+            7499
+          ],
+          "lastCells": [
+            21589,
+            13801,
+            34599,
+            64971
+          ],
+          "randomness": "47f1d60e30b136de71dfe7d18e2e3cc2aa1046999883c73f15071b1034e4c715",
+          "requestSha256": "ff179671caa5074dbb22166342e47d9806bc8052ec3e7122fe9df7b8c580b21e",
+          "row": 2049
+        },
+        {
+          "answer": "answer-4096x8192-row-4095.bin",
+          "answerBytes": 22596,
+          "answerSha256": "f1764864f6940755b374963fb78b9f13a143b7b959363c57cb7d2e014c7a5b2f",
+          "cellsSha256": "4148bc0e63c22de49b84f416c6d3ed3fad9949011d1b6e6e0638da9b8bb21462",
+          "firstCells": [
+            10740,
+            40099,
+            3021,
+            47247
+          ],
+          "lastCells": [
+            17833,
+            7421,
+            65440,
+            38912
+          ],
+          "randomness": "5a77297e4da32066a7bcfb53ac71eb63f5fb9840e17df57d96e65aa7a736c0b4",
+          "requestSha256": "19e8d0037b4e1f517170197fb2867c5ca537b5213a1906855302a815ce0d2a29",
+          "row": 4095
+        }
+      ],
+      "rows": 4096,
+      "setupId": "1e748b14aad579f04f19b6542fd23f87326ca44505bf249e272d69cc2a5f3c5a"
+    },
+    {
+      "cols": 2048,
+      "masks": "masks-8192x2048.bin",
+      "masksBytes": 14884,
+      "masksSha256": "3043e33055463a0c1718041a73312e80229dfdace9539097609fb45c79d932fb",
+      "reads": [
+        {
+          "answer": "answer-8192x2048-row-0.bin",
+          "answerBytes": 5700,
+          "answerSha256": "5b1f525151cd0995795a96c7c6ae06ae123aa7f5950828c83d2a8d9428453e1a",
+          "cellsSha256": "2cb92ecafd3881c6eedd9ab79c36bc7828e886cd0d2a29194f1dff92b618f2fd",
+          "firstCells": [
+            0,
+            12781,
+            25563,
+            12170
+          ],
+          "lastCells": [
+            62412,
+            11066,
+            44771,
+            39296
+          ],
+          "randomness": "9ceae7d17a6d9d388bd14d5c759c22d40814abc52be05082cb73d3134242879b",
+          "requestSha256": "314a301de423cc03c3d94c365e1b1cd9d7bf33d5b5c90368d1ab46d57e0bdc83",
+          "row": 0
+        },
+        {
+          "answer": "answer-8192x2048-row-4097.bin",
+          "answerBytes": 5700,
+          "answerSha256": "35c519fad92362b8d237677caaa1f2b87d93a6ae4b219a0eb55d734c83222bb0",
+          "cellsSha256": "e1a75e0a3d5f35c44fc8cb2ed6a0eb4917c6bfded7dc7fc7a36c80d068e52118",
+          "firstCells": [
+            33673,
+            25493,
+            31593,
+            15532
+          ],
+          "lastCells": [
+            20371,
+            50262,
+            62866,
+            56477
+          ],
+          "randomness": "989babfd30e260734358517dbdf6ee8afc43ba4d668941a4f05acc77f0c5ffd1",
+          "requestSha256": "6b3c8ee9434028bd48e703ada1a6a19e1fb839166679bfd2682bccf0562d75cb",
+          "row": 4097
+        },
+        {
+          "answer": "answer-8192x2048-row-8191.bin",
+          "answerBytes": 5700,
+          "answerSha256": "2c21e0e518a243fbd96d7f3b7c49d7edf0670f468a8d9293769871bb66a2ef99",
+          "cellsSha256": "57f82f41678d4a985c726d2f1b559de633e913e7134ab45220320070b1a02bef",
+          "firstCells": [
+            40099,
+            47247,
+            45893,
+            29917
+          ],
+          "lastCells": [
+            8840,
+            6726,
+            21844,
+            58641
+          ],
+          "randomness": "eab4bac21485c73e48318173c17c718b42917fea36150858cd2b50e3052ff812",
+          "requestSha256": "25f51843534ae8599782c50dfee90e17672c30772a19646a62d5a241d886dff8",
+          "row": 8191
+        }
+      ],
+      "rows": 8192,
+      "setupId": "b0d78abc29dcfc16bb461ec8f4b254ec670098d8e10b91b5d7a78ac43033ea6a"
+    },
+    {
+      "cols": 2048,
+      "masks": "masks-32768x2048.bin",
+      "masksBytes": 14884,
+      "masksSha256": "ba6c76a8d57ba2169d17aa6f0cc6fa81aa0efbac32fb9ab884c2c0c96578c33e",
+      "reads": [
+        {
+          "answer": "answer-32768x2048-row-0.bin",
+          "answerBytes": 5700,
+          "answerSha256": "02e0f8ad706a9de2d7f70b19e07534c4c0439a6acdea3bd3137e370f17da8673",
+          "cellsSha256": "e4267f2d097f949e6566e8782c02eb6665d1765dec4b6e8e3d584491087bf3b0",
+          "firstCells": [
+            0,
+            32697,
+            44560,
+            28805
+          ],
+          "lastCells": [
+            16496,
+            8934,
+            10503,
+            27862
+          ],
+          "randomness": "89c8fde4b87c6ff50d9fd1c471b00c2650826df0d032a16b6420f7ba4b316e3d",
+          "requestSha256": "c57bf74a186f6479de13e851609fcc7094dbb2dfe81d3dee5c1d1c9f4daad5a1",
+          "row": 0
+        },
+        {
+          "answer": "answer-32768x2048-row-16385.bin",
+          "answerBytes": 5700,
+          "answerSha256": "9af170ba3029a1dc1e10e9cc8b0bea1fc43e8368d2a6396b4333c3a1f7a0d3d6",
+          "cellsSha256": "36f1d76f6a9d2be286bd1f76cb5a485cdca84d3c6b2205b04d7d8a9e29baccfe",
+          "firstCells": [
+            61743,
+            5075,
+            10001,
+            34728
+          ],
+          "lastCells": [
+            27103,
+            39605,
+            48490,
+            38735
+          ],
+          "randomness": "392897d06cbd1585c4d872e17d2306d52757481908e788226b14d601ce274c41",
+          "requestSha256": "1d8a3c0c40d4ff5e0b895a0d838ad16c41634da773a32b2fe58c39b065aeb4be",
+          "row": 16385
+        },
+        {
+          "answer": "answer-32768x2048-row-32767.bin",
+          "answerBytes": 5700,
+          "answerSha256": "080bea611923e246a11608392cc73dd5f1dd3096cf38f78a6510d56f7acf55fc",
+          "cellsSha256": "8d20dd901e3439696027497ad29894e0ac072f778eea0556d71ff5f90f796848",
+          "firstCells": [
+            29917,
+            55482,
+            15071,
+            17523
+          ],
+          "lastCells": [
+            2755,
+            53892,
+            6191,
+            36218
+          ],
+          "randomness": "a809469f8f1c74d79aa0bf70db153d7f0791e154c62ee00275450464fbfdebc6",
+          "requestSha256": "7d4b9f7803c40f49105ba616a93255a707d24c3745a3c31ee34ade3640843ef5",
+          "row": 32767
+        }
+      ],
+      "rows": 32768,
+      "setupId": "4d806fa4c104699c351b93439ab71f62df213fc6ad9859cdbd16816eda585303"
+    }
+  ]
+}

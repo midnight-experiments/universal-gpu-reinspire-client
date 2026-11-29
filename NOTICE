@@ -1,0 +1,32 @@
+universal-gpu-reinspire-client
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+This repository includes source code from UmbraDB, Copyright 2026 Charles Hoskinson <Charles.Hoskinson@gmail.com>,
+licensed under the Apache License, Version 2.0: the IPIR+SP client, its WebAssembly, its patches of the upstream
+crates, its test vectors and three of its documents (client/, wasm/, patches/, test-vectors/, docs/ipir-sp/), and the
+scan kernel and the WebGPU scan of its earlier private shielded sync example (scan/). ORIGIN.md says which commit
+each comes from and what was changed.
+
+This repository includes source code from IPIR+SP (https://github.com/valargroup/ipir-sp, commit
+791b5287a26e4fe021f6f1a8fe70b7ab23849787): the crates inspiring, reinspiring, ipir-native-client, ipir-sp and
+simplepir-kernel, Copyright 2026 inspiring contributors, licensed under the MIT License or the Apache License,
+Version 2.0, at your option. They are in vendor/ipir-sp/, with UmbraDB's patches applied (patches/), and with the
+licence texts and their origin in vendor/ (LICENSE-MIT, LICENSE-APACHE, ORIGIN.md).
+
+The file vendor/ipir-sp/ipir-native-client/src/bits.rs of those crates holds code ported from YPIR
+(https://github.com/menonsamir/ypir), Copyright (c) 2024, Samir Menon, licensed under the MIT License; its licence text
+is vendor/LICENSE-YPIR-MIT.
+
+The committed WebAssembly reference/ipir-sp-client.wasm contains code of three of those crates (inspiring, reinspiring
+and ipir-native-client) and of the crates.io packages its build links, each under its own licence.
+
+The committed WebAssembly scan/kernel/pss-kernel.wasm contains code of the Midnight ledger's crates
+(midnight-transient-crypto, midnight-coin-structure, midnight-base-crypto, midnight-serialize, midnight-curves,
+midnight-circuits; Apache License, Version 2.0) and of the crates.io packages scan/kernel/Cargo.lock lists, each under
+the licence its own manifest names. scan/webgpu/poseidon-constants.json holds the round constants and the MDS matrix
+of midnight-circuits 7.3.0.

@@ -1,35 +1,36 @@
+# The wallet's half of IPIR+SP (../README.md): the production profile, a table's public setup without the column count,
+# a request for one row with its keys, and the decoding of the answer, over the vendored `ipir-native-client`. It has
+# no server code. The wallet's WebAssembly (`../wasm/`) wraps it, and the server's tests build their requests with it.
+#
+# The faster block compile (`fast-block-compile`, a feature the server's build turns on) must stay off in every build of
+# this crate for a wallet, and of the WebAssembly: it changes arithmetic that also runs on the wallet's secret (preparing
+# a request's decoding, making its keys). Nothing here turns it on, and this crate's own tests and the WebAssembly are
+# not built in one Cargo command with a crate that does, since Cargo unifies features within one command. The server's
+# crate (`../core/`) takes the profile and the setup from this one, so its builds compile this crate with the feature
+# on; they hold no wallet's secret.
 [package]
-name = "ps-client"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.92"
+name = "ipir-sp-client"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.89"
 license = "Apache-2.0"
 publish = false
-description = "The IPIR+SP client (load masks, make a request, decode the answer) with UniFFI bindings for Swift and Kotlin."
-
-[lib]
-crate-type = ["lib", "staticlib", "cdylib"]
-name = "ps_client"
-
-[[bin]]
-name = "uniffi-bindgen"
-path = "src/bin/uniffi-bindgen.rs"
-required-features = ["bindgen"]
-
-[[bin]]
-name = "ps-native-bench"
-path = "src/bin/ps-native-bench.rs"
-required-features = ["bench"]
-
-[features]
-bindgen = ["uniffi/cli"]
-bench = []
+description = "The wallet's half of IPIR+SP: a request for a row and the decoding of its answer, profile ipir-sp-1"
 
 [dependencies]
-pss-ipir-core = { path = "../core", default-features = false }
-uniffi = "0.29"
+ipir-native-client = { path = "../vendor/ipir-sp/ipir-native-client" }
+rand_chacha = { version = "0.3.1", optional = true }
+
+[features]
+# `TableSetup::request_from_randomness` and `Client::request_from_randomness`: a request whose randomness the caller
+# gives, for tests and test vectors. Off by default, so a wallet's build (the WebAssembly among them) has no entry that
+# takes a request's randomness from its caller; this crate's tests and its example turn it on (below).
+seeded-requests = ["dep:rand_chacha"]
 
 [dev-dependencies]
-# The round-trip test answers with the server table in process.
-pss-ipir-core = { path = "../core", features = ["server"] }
-rand_chacha = "0.3.1"
+# The crate itself with `seeded-requests`, for its tests and its example `write_vectors`.
+ipir-sp-client = { path = ".", features = ["seeded-requests"] }
+# A server for the tests: upstream's `NativeServer` answers the client's requests.
+ipir-sp = { path = "../vendor/ipir-sp/ipir-sp", features = ["native-reinspiring"] }
+serde_json = "1.0"
+sha2 = "0.10"
