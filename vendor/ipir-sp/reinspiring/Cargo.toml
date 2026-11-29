@@ -22,6 +22,11 @@ rand_chacha = "0.3.1"
 sha2 = "0.10"
 zeroize = "1.8.2"
 
+[features]
+# UmbraDB patch 0002: a faster CPU compile of a column block (hints and packing state) with every output word the
+# same. Off by default, so the crate's default is upstream's code; the stock code stays in the tree for that build.
+fast-block-compile = []
+
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
 rand_chacha = "0.3.1"

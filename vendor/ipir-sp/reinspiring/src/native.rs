@@ -4,8 +4,14 @@
 //! configurations are distinct. Neither inherits the security claims of the
 //! odd-modulus InspiRING profile. Ciphertext convention is b + a*s = Delta*m+e.
 use crate::native_gaussian::gaussian;
+// UmbraDB patch 0002: `compile_fast` without the feature `fast-block-compile`,
+// `compile_fast_owned` with it.
+#[cfg(not(feature = "fast-block-compile"))]
+use crate::compile::compile_fast;
+#[cfg(feature = "fast-block-compile")]
+use crate::compile::compile_fast_owned;
 use crate::{
-    compile::{collapse_kg_exponents, compile_fast, tau_coeffs},
+    compile::{collapse_kg_exponents, tau_coeffs},
     error::ReinspiringError,
     lift_ntt::{centered, LiftContext, PreparedLiftOperand, PreparedLiftRight},
     matrix::PackingMatrix,
@@ -944,7 +950,16 @@ impl NativePreprocessed {
                 let inverse =
                     spiral_rs::number_theory::invert_uint_mod(exps[step], (2 * d) as u64).unwrap();
                 let unrotated: Vec<_> = ds.iter().map(|x| tau_coeffs(x, inverse, q)).collect();
+                // UmbraDB patch 0002: with the feature `fast-block-compile`, the
+                // auxiliary primes of a chain step in parallel (the same words).
+                #[cfg(not(feature = "fast-block-compile"))]
                 let update = tau_coeffs(&lift.public_dot(&public_w, &unrotated)?, exps[step], q);
+                #[cfg(feature = "fast-block-compile")]
+                let update = tau_coeffs(
+                    &lift.public_dot_parallel_primes(&public_w, &unrotated)?,
+                    exps[step],
+                    q,
+                );
                 for (a, x) in half[idx - 1].iter_mut().zip(update) {
                     *a = (*a + x) & (q - 1);
                 }
@@ -979,6 +994,8 @@ impl NativePreprocessed {
         };
         let trace = trace_start.elapsed();
         let compilation_start = Instant::now();
+        // UmbraDB patch 0002: upstream's compilation without the feature `fast-block-compile`.
+        #[cfg(not(feature = "fast-block-compile"))]
         let blocks: Result<Vec<_>, _> = (0..p.ell)
             .into_par_iter()
             .map(|j| {
@@ -987,6 +1004,29 @@ impl NativePreprocessed {
                     Ok(PackingMatrix::zero(d, d, q))
                 } else {
                     compile_fast(&ts, &exponents, q)
+                }
+            })
+            .collect();
+        // UmbraDB patch 0002 (feature `fast-block-compile`): each limb's digit
+        // polynomials, in chain order, move to its compilation.
+        #[cfg(feature = "fast-block-compile")]
+        let mut limbs: Vec<Vec<Vec<u64>>> = (0..p.ell)
+            .map(|_| Vec::with_capacity(digits.len()))
+            .collect();
+        #[cfg(feature = "fast-block-compile")]
+        for ds in digits {
+            for (limb, x) in limbs.iter_mut().zip(ds) {
+                limb.push(x);
+            }
+        }
+        #[cfg(feature = "fast-block-compile")]
+        let blocks: Result<Vec<_>, _> = limbs
+            .into_par_iter()
+            .map(|ts| {
+                if d == 2 {
+                    Ok(PackingMatrix::zero(d, d, q))
+                } else {
+                    compile_fast_owned(ts, &exponents, q)
                 }
             })
             .collect();
@@ -1136,11 +1176,20 @@ impl NativePreprocessed {
     pub fn other_mask(&self) -> Option<&[u64]> {
         self.a_other.as_deref()
     }
+    /// The compiled key-switching matrix, read only, so a program can compare
+    /// builds word for word. Not part of the API.
+    // UmbraDB patch 0002: in both builds, for the check that they give the same words.
+    #[doc(hidden)]
+    pub fn matrix(&self) -> &NativeMatrix {
+        &self.h
+    }
 }
 
 /// Signed approximate gadget digits, least significant retained limb first.
 /// Nearest rounding discards `dropped_bits`; ties round upward. Reconstruction
 /// uses weights 2^(dropped_bits+j*bits), not the full-decomposition weights.
+// UmbraDB patch 0002: upstream's, without the feature `fast-block-compile`.
+#[cfg(not(feature = "fast-block-compile"))]
 pub fn decompose(a: &[u64], p: &NativeParams) -> Result<Vec<Vec<u64>>, ReinspiringError> {
     validate_poly(a, p)?;
     let mut out = vec![vec![0; p.d]; p.ell];
@@ -1160,9 +1209,45 @@ pub fn decompose(a: &[u64], p: &NativeParams) -> Result<Vec<Vec<u64>>, Reinspiri
     Ok(out)
 }
 
+/// Signed approximate gadget digits, least significant retained limb first.
+/// Nearest rounding discards `dropped_bits`; ties round upward. Reconstruction
+/// uses weights 2^(dropped_bits+j*bits), not the full-decomposition weights.
+// UmbraDB patch 0002 (feature `fast-block-compile`): in i64 with masks and shifts.
+#[cfg(feature = "fast-block-compile")]
+pub fn decompose(a: &[u64], p: &NativeParams) -> Result<Vec<Vec<u64>>, ReinspiringError> {
+    validate_poly(a, p)?;
+    let mut out = vec![vec![0; p.d]; p.ell];
+    // NativeParams fixes q = 2^q_bits <= 2^56 and bits, dropped <= 27, and a < q,
+    // so every intermediate is a non-negative i64 (digits aside): masks equal the
+    // Euclidean remainders and shifts the exact divisions of the i128 definition.
+    debug_assert!(
+        p.q.is_power_of_two()
+            && p.q <= 1 << 56
+            && p.bits <= MAX_GADGET_BITS
+            && p.dropped <= MAX_GADGET_BITS
+    );
+    let z = 1i64 << p.bits;
+    let rounding = if p.dropped == 0 {
+        0
+    } else {
+        1i64 << (p.dropped - 1)
+    };
+    for (i, &a) in a.iter().enumerate() {
+        let mut x = (a as i64 + rounding) >> p.dropped;
+        for limb in &mut out {
+            let digit = ((x + z / 2) & (z - 1)) - z / 2;
+            limb[i] = digit as u64 & (p.q - 1);
+            x = (x - digit) >> p.bits;
+        }
+    }
+    Ok(out)
+}
+
 // D.2 transposed ring FFT over *integers*. Intermediate coefficients need more
 // than u64: d*q is 2^65 at the paper parameters. Integer lifts preserve the
 // exact D.1 floor division; reducing mod q before dividing would be incorrect.
+// UmbraDB patch 0002: upstream's, without the feature `fast-block-compile`.
+#[cfg(not(feature = "fast-block-compile"))]
 fn aggregate_masks(masks: &[Vec<u64>], q: u64) -> Result<Vec<Vec<u64>>, ReinspiringError> {
     let d = masks.len();
     // Each destination gets exactly one input here. Row-wise filling avoids
@@ -1233,6 +1318,64 @@ fn aggregate_masks(masks: &[Vec<u64>], q: u64) -> Result<Vec<Vec<u64>>, Reinspir
         })
         .collect())
 }
+// D.2 transposed ring FFT over *integers*. Intermediate coefficients need more
+// than u64: d*q is 2^65 at the paper parameters. Integer lifts preserve the
+// exact D.1 floor division; reducing mod q before dividing would be incorrect.
+// UmbraDB patch 0002 (feature `fast-block-compile`): rows allocated where they
+// are filled, in parallel; stages through `integer_ring_fft_stage`; parallel widening.
+#[cfg(feature = "fast-block-compile")]
+fn aggregate_masks(masks: &[Vec<u64>], q: u64) -> Result<Vec<Vec<u64>>, ReinspiringError> {
+    let d = masks.len();
+    // Each destination gets exactly one input here. Row-wise filling avoids
+    // scattering writes across the entire integer matrix.
+    let mut polys: Vec<Vec<i64>> = (0..d)
+        .into_par_iter()
+        .map(|k| {
+            let mut poly = vec![0i64; d];
+            for (j, row) in masks.iter().enumerate() {
+                let c = if k == 0 {
+                    row[0] as i64
+                } else {
+                    -(row[d - k] as i64)
+                };
+                poly[(j + k) & (d - 1)] = if j + k >= d { -c } else { c };
+            }
+            poly
+        })
+        .collect();
+    bit_reverse_rows(&mut polys);
+    let mut len = 2;
+    // After a length-L stage, |coefficient| <= L*(q-1). Stay in i64 only
+    // while that public worst-case bound fits, then widen before the next stage.
+    while len <= d && (len as u128) * (q as u128 - 1) <= i64::MAX as u128 {
+        integer_ring_fft_stage(&mut polys, len);
+        len *= 2;
+    }
+    let shift = d.trailing_zeros();
+    if len > d {
+        return Ok(polys
+            .into_par_iter()
+            .map(|poly| {
+                poly.into_iter()
+                    .map(|x| ((x >> shift) as u64) & (q - 1))
+                    .collect()
+            })
+            .collect());
+    }
+    let mut wide: Vec<Vec<i128>> = polys
+        .into_par_iter()
+        .map(|poly| poly.into_iter().map(i128::from).collect())
+        .collect();
+    integer_ring_fft_wide(&mut wide, len);
+    Ok(wide
+        .into_par_iter()
+        .map(|poly| {
+            poly.into_iter()
+                .map(|x| ((x >> shift) as u64) & (q - 1))
+                .collect()
+        })
+        .collect())
+}
 fn bit_reverse_rows<T>(a: &mut [T]) {
     let n = a.len();
     let mut j = 0;
@@ -1248,6 +1391,8 @@ fn bit_reverse_rows<T>(a: &mut [T]) {
         }
     }
 }
+// UmbraDB patch 0002: upstream's, without the feature `fast-block-compile`.
+#[cfg(not(feature = "fast-block-compile"))]
 fn integer_ring_fft_wide(a: &mut [Vec<i128>], mut len: usize) {
     let d = a.len();
     while len <= d {
@@ -1277,6 +1422,64 @@ fn integer_ring_fft_wide(a: &mut [Vec<i128>], mut len: usize) {
         len *= 2;
     }
 }
+// UmbraDB patch 0002 (feature `fast-block-compile`).
+#[cfg(feature = "fast-block-compile")]
+fn integer_ring_fft_wide(a: &mut [Vec<i128>], mut len: usize) {
+    while len <= a.len() {
+        integer_ring_fft_stage(a, len);
+        len *= 2;
+    }
+}
+// One length-`len` stage of the integer ring FFT over d rows of length d. Each
+// butterfly's new v goes to a reused scratch row that then swaps with v, so v
+// is read unchanged without a copy.
+// UmbraDB patch 0002 (feature `fast-block-compile`).
+#[cfg(feature = "fast-block-compile")]
+fn integer_ring_fft_stage<T>(a: &mut [Vec<T>], len: usize)
+where
+    T: Copy
+        + Default
+        + Send
+        + Sync
+        + std::ops::Add<Output = T>
+        + std::ops::Sub<Output = T>
+        + std::ops::AddAssign
+        + std::ops::SubAssign,
+{
+    let d = a.len();
+    let half = len / 2;
+    let step = d / len;
+    a.par_chunks_mut(len).with_min_len(4).for_each(|block| {
+        let (left, right) = block.split_at_mut(half);
+        left.par_iter_mut()
+            .zip(right.par_iter_mut())
+            .enumerate()
+            .with_min_len(16)
+            .for_each_init(
+                || vec![T::default(); d],
+                |scratch, (k, (u, v))| {
+                    let rot = 2 * step * k;
+                    for ((u, dst), &t) in u[..rot]
+                        .iter_mut()
+                        .zip(&mut scratch[..rot])
+                        .zip(&v[d - rot..])
+                    {
+                        *dst = *u + t;
+                        *u -= t;
+                    }
+                    for ((u, dst), &t) in u[rot..]
+                        .iter_mut()
+                        .zip(&mut scratch[rot..])
+                        .zip(&v[..d - rot])
+                    {
+                        *dst = *u - t;
+                        *u += t;
+                    }
+                    std::mem::swap(v, scratch);
+                },
+            );
+    });
+}
 
 fn invalid(s: &str) -> ReinspiringError {
     ReinspiringError::InvalidParams(s.into())
@@ -1286,6 +1489,73 @@ fn validate_poly(a: &[u64], p: &NativeParams) -> Result<(), ReinspiringError> {
         Err(invalid("wrong degree or noncanonical coefficient"))
     } else {
         Ok(())
+    }
+}
+
+// UmbraDB patch 0002 (feature `fast-block-compile`): checks the i64 digits against
+// the i128 definition. Without the feature `decompose` is that definition, so the
+// test runs with the feature only.
+#[cfg(all(test, feature = "fast-block-compile"))]
+mod decompose_fast_path_tests {
+    use super::*;
+    use rand::{Rng, SeedableRng};
+
+    // Reference: the i128 definition, with Euclidean remainders and division.
+    fn decompose_reference(a: &[u64], p: &NativeParams) -> Vec<Vec<u64>> {
+        let mut out = vec![vec![0; p.d]; p.ell];
+        let z = 1i128 << p.bits;
+        for (i, &a) in a.iter().enumerate() {
+            let mut x = if p.dropped == 0 {
+                a as i128
+            } else {
+                (a as i128 + (1i128 << (p.dropped - 1))) >> p.dropped
+            };
+            for limb in &mut out {
+                let digit = (x + z / 2).rem_euclid(z) - z / 2;
+                limb[i] = digit.rem_euclid(p.q as i128) as u64;
+                x = (x - digit) / z;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn i64_digits_equal_i128_definition_for_every_profile() {
+        let mut rng = rand::rngs::StdRng::seed_from_u64(0xdec0);
+        let mut profiles = 0;
+        for q_bits in 1..=63u32 {
+            for bits in 1..=MAX_GADGET_BITS {
+                for ell in 1..=8 {
+                    let Ok(p) =
+                        NativeParams::new(8, q_bits, 1, bits, ell, SecretDistribution::Gaussian)
+                    else {
+                        continue;
+                    };
+                    profiles += 1;
+                    let (q, step) = (p.q, 1u64 << p.dropped);
+                    let mut values = vec![0, 1, q - 1, q / 2, q / 2 - 1, q / 2 + 1];
+                    // Both sides of every rounding and digit boundary near random points.
+                    for _ in 0..8 {
+                        let base = rng.gen::<u64>() & (q - 1) & !(step - 1);
+                        for delta in [0, step / 2, step / 2 + 1, step - 1] {
+                            values.push(base.wrapping_add(delta).wrapping_sub(1) & (q - 1));
+                            values.push(base.wrapping_add(delta) & (q - 1));
+                        }
+                    }
+                    values.extend((0..16).map(|_| rng.gen::<u64>() & (q - 1)));
+                    for chunk in values.chunks(8) {
+                        let mut a = chunk.to_vec();
+                        a.resize(8, q - 1);
+                        assert_eq!(
+                            decompose(&a, &p).unwrap(),
+                            decompose_reference(&a, &p),
+                            "q_bits={q_bits} bits={bits} ell={ell} a={a:?}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(profiles > 1000, "only {profiles} profiles");
     }
 }
 

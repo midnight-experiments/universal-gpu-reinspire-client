@@ -89,6 +89,8 @@ impl NativeMatrix {
                 .checked_add(block.cols)
                 .filter(|&x| x <= 32768)
                 .ok_or_else(|| ReinspiringError::InvalidParams("native matrix too wide".into()))?;
+            // UmbraDB patch 0002: upstream's scan, without the feature `fast-block-compile`.
+            #[cfg(not(feature = "fast-block-compile"))]
             for &x in &block.data {
                 if x >= q {
                     return Err(ReinspiringError::InvalidParams(
@@ -99,6 +101,34 @@ impl NativeMatrix {
                 narrow &= i32::try_from(signed).is_ok();
                 fits27 &= (-(1i128 << 26)..(1i128 << 26)).contains(&signed);
                 packed28 &= (-(1i128 << 27)..(1i128 << 27)).contains(&signed);
+            }
+            // UmbraDB patch 0002 (feature `fast-block-compile`).
+            #[cfg(feature = "fast-block-compile")]
+            {
+                // One parallel scan: any noncanonical word, and the range of the
+                // centered words (canonical words fit i64 because q <= 2^56).
+                let (noncanonical, lo, hi) = block
+                    .data
+                    .par_chunks(1 << 16)
+                    .map(|chunk| {
+                        chunk.iter().fold((false, 0i64, 0i64), |(bad, lo, hi), &x| {
+                            let signed = centered(x, q) as i64;
+                            (bad | (x >= q), lo.min(signed), hi.max(signed))
+                        })
+                    })
+                    .reduce(
+                        || (false, 0, 0),
+                        |a, b| (a.0 | b.0, a.1.min(b.1), a.2.max(b.2)),
+                    );
+                if noncanonical {
+                    return Err(ReinspiringError::InvalidParams(
+                        "noncanonical native matrix".into(),
+                    ));
+                }
+                let width = signed_width(lo, hi);
+                narrow &= width <= 32;
+                fits27 &= width <= 27;
+                packed28 &= width <= 28;
             }
         }
         let count = rows

@@ -14,6 +14,19 @@
 
 pub mod compile;
 pub mod error;
+// UmbraDB patch 0002 (feature `fast-block-compile`).
+#[cfg(feature = "fast-block-compile")]
+mod lazy_ntt;
+// UmbraDB patch 0002: the faster compile also changes two functions that run on a
+// wallet's secret (the two-prime reconstruction and `tau_coeffs`), so a wallet's
+// build keeps the feature off. A wasm32 build is the wallet's WebAssembly.
+#[cfg(all(feature = "fast-block-compile", target_arch = "wasm32"))]
+compile_error!(
+    "reinspiring's feature `fast-block-compile` is the server's faster compile and is \
+     not built for wasm32, the wallet's WebAssembly: it changes arithmetic that runs on \
+     the wallet's secret. Build the WebAssembly with a Cargo command of its own, in which \
+     no crate turns the feature on (UmbraDB's native/ipir-sp/patches/README.md, 0002)."
+);
 pub mod lift_ntt;
 pub mod matrix;
 pub mod modswitch;
