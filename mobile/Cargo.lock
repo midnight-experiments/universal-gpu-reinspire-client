@@ -2859,20 +2859,25 @@ dependencies = [
  "bech32",
  "bip32",
  "bip39",
+ "futures",
  "hex",
  "ipir-sp-client",
+ "libc",
  "midnight-base-crypto",
  "midnight-coin-structure",
  "midnight-ledger-v9",
  "midnight-serialize",
  "midnight-storage",
  "midnight-transient-crypto 3.1.0",
+ "midnight-zkir",
  "midnight-zswap",
  "ps-client-mobile",
  "pss-kernel",
  "rand 0.8.5",
+ "rayon",
  "serde_json",
  "sha2 0.10.9",
+ "threadpool",
  "uniffi",
  "zeroize",
 ]
@@ -3919,8 +3924,6 @@ dependencies = [
 [[package]]
 name = "threadpool"
 version = "1.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d050e60b33d41c19108b32cea32164033a9013fe3b46cbd4457559bfbf77afaa"
 dependencies = [
  "num_cpus",
 ]

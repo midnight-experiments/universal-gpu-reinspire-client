@@ -161,6 +161,30 @@ compares the `transfer-check` binary with it, reads the library's transactions w
 and with `--prove` has a local proof server prove them and a native ledger verifier accept them (its header says how to
 run it). Its transactions come from made-up keys only.
 
+**The prover** (`mobile/src/prove.rs`, feature `prover`, not in the default build): the ledger's own prover, the code
+the proof server runs, called natively.
+
+```text
+ProvingMaterial(files: [MaterialFile { name, bytes }])   the data provider's files under their names
+                                                          (zswap/10/spend.prover, …, bls_midnight_2p15), each checked
+                                                          against the SHA-256 the ledger expects
+prove(unproven:material:threads:) -> Data                 the proved, bound transaction; blocks until it is made
+```
+
+- `unproven` is an unproved transaction's bytes (`draftTransfer`'s, or the package's `UnprovenTransaction`); the result
+  is what `tx.prove(…).bind().serialize()` gives. A Zswap transfer needs the Zswap spend and output files and
+  `bls_midnight_2p14` and `2p15` (26.2 MB), a Dust spend the Dust files and `bls_midnight_2p13` (3.8 MB).
+- `threads` sizes both pools the prover runs on: `rayon`'s, and the one `blst` keeps for its multi-scalar
+  multiplications, which `mobile/vendor/threadpool` (`threadpool` 1.8.1 with `set_default_pool_threads` added; its
+  `ORIGIN.md`) makes settable. That pool is one for the whole process.
+- It adds no crate: the prover's crates are in the build already through the ledger's proof verification.
+- `prove-bench` (feature `bench`) measures it: `cargo build --profile mobile --features bench --bin prove-bench`, then
+  `prove-bench --material <folder> --transaction <file> --threads <n> [--repeat 2] [--out <folder>]` prints one JSON
+  line a proof (time, CPU time, peak footprint, load). `FEATURES=prover scripts/build-ios.sh` builds the XCFramework
+  with it; `DIST` names another output folder.
+- `mobile/tests/prove.rs` reads two synthetic unproved transactions (made-up keys) and checks the refusal without
+  material; proving them with the material is measured and verified outside this repository.
+
 ## Build
 
 Rust 1.92.0 with the targets in `rust-toolchain.toml` (rustup installs them); the iOS library, Rust 1.98.1 with the

@@ -7,7 +7,8 @@
 //! - the scan of the commitments file and the pads of a ciphertext (`scan`, `pads`): `scan.rs`, over the scan kernel;
 //! - the ledger's functions the sync needs (`coinCommitment`, `coinNullifier`, the five Dust functions, the tree
 //!   hashes): `ledger.rs`;
-//! - the unproved transaction of a shielded transfer with its Dust fee (`draftTransfer`): `transfer.rs`.
+//! - the unproved transaction of a shielded transfer with its Dust fee (`draftTransfer`): `transfer.rs`;
+//! - with the feature `prover`, the ledger's own prover (`ProvingMaterial`, `prove`): `prove.rs`.
 //!
 //! Conventions of every function: bytes are `Vec<u8>` (`Data` in Swift); a field element (a Dust public key, a Dust
 //! nonce, commitment or nullifier, a tree node) is its 32 bytes little-endian, as the web wallet's `bigIntToLe(x, 32)`;
@@ -23,12 +24,16 @@ mod pir;
 pub mod check;
 mod keys;
 mod ledger;
+#[cfg(feature = "prover")]
+mod prove;
 mod scan;
 mod transfer;
 
 pub use keys::*;
 pub use ledger::*;
 pub use pir::*;
+#[cfg(feature = "prover")]
+pub use prove::*;
 pub use scan::*;
 pub use transfer::*;
 

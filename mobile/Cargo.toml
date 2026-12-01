@@ -5,6 +5,7 @@
 #   the scan         src/scan.rs: the scan kernel (../scan/kernel, `pss-kernel`) built natively
 #   the ledger       src/ledger.rs: the coin and Dust functions and the tree hashes, from `midnight-ledger-v9`
 #   the transfer     src/transfer.rs: the unproved transaction of a shielded transfer with its Dust fee
+#   the prover       src/prove.rs (feature `prover`): the ledger's own prover, called natively, and `prove-bench`
 #
 # A workspace of its own, as `scan/` is: the ledger's crates need Rust 1.95 or later (`rust-toolchain.toml` here names
 # 1.98.1), while the root workspace keeps 1.92.0 and its `Cargo.lock`, on which the WebAssembly's bytes depend. Taking
@@ -47,10 +48,23 @@ name = "transfer-check"
 path = "src/bin/transfer-check.rs"
 required-features = ["check"]
 
+[[bin]]
+name = "prove-bench"
+path = "src/bin/prove-bench.rs"
+required-features = ["bench"]
+
 [features]
 bindgen = ["uniffi/cli"]
 # `wallet-check` and `transfer-check`, the test binaries of the cross-checks against the web wallet in Node.
 check = ["dep:serde_json", "dep:hex"]
+# `prove` and `ProvingMaterial` (src/prove.rs): the ledger's own prover, called natively, the proving material handed in
+# as bytes, the size of the prover's thread pools an argument. It adds no crate to `Cargo.lock`: the prover's crates
+# (`midnight-zkir` 2.2.0, `midnight-proofs`, `midnight-circuits`, `midnight-zk-stdlib`, `midnight-curves`, `blst`) are
+# already in the build through the ledger's proof verification; it takes `midnight-zkir` (its `LocalProvingProvider`),
+# `rayon` (the pool), `futures` (to wait for the ledger's `prove`) and `threadpool` (`blst`'s pool) directly.
+prover = ["dep:zkir", "dep:rayon", "dep:futures", "dep:threadpool"]
+# `prove-bench`, the measuring binary of `prove` (the process's memory and the load through `libc`).
+bench = ["prover", "dep:libc"]
 
 [dependencies]
 ipir-sp-client = { path = "../client" }
@@ -77,12 +91,23 @@ zeroize = "1.8"
 rand = "0.8"
 serde_json = { version = "1", optional = true }
 hex = { version = "0.4", optional = true }
+# The prover (feature `prover`), at the versions the lock already holds.
+zkir = { package = "midnight-zkir", version = "=2.2.0", optional = true }
+rayon = { version = "1.11", optional = true }
+futures = { version = "0.3", optional = true }
+threadpool = { version = "=1.8.1", optional = true }
+libc = { version = "0.2", optional = true }
 
 [dev-dependencies]
 # The crate itself with `check`, for `tests/web_wallet.rs`, as `client/` takes itself with `seeded-requests`.
 ps-client-mobile = { path = ".", features = ["check"] }
 serde_json = "1"
 hex = "0.4"
+
+# `blst`'s thread pool made settable (`vendor/threadpool/ORIGIN.md`), for `prove`'s thread count. With no call to its
+# `set_default_pool_threads`, the pool is the crates.io crate's: one thread per CPU.
+[patch.crates-io]
+threadpool = { path = "vendor/threadpool" }
 
 # The release profile of the root workspace.
 [profile.release]
