@@ -76,7 +76,7 @@ fn hash_output(bytes: &[u8], what: &str) -> Result<HashOutput, PsError> {
     Ok(HashOutput(bytes32(bytes, what)?))
 }
 
-fn coin_info(coin: &ShieldedCoin) -> Result<Info, PsError> {
+pub(crate) fn coin_info(coin: &ShieldedCoin) -> Result<Info, PsError> {
     Ok(Info {
         value: decimal_u128(&coin.value, "a coin's value")?,
         type_: ShieldedTokenType(hash_output(&coin.token_type, "a coin's token type")?),
@@ -92,7 +92,7 @@ fn kernel_coin(coin: &ShieldedCoin) -> Result<[u8; pss_kernel::COIN_BYTES], PsEr
     Ok(out)
 }
 
-fn qualified(output: &QualifiedDustOutput) -> Result<dust::QualifiedDustOutput, PsError> {
+pub(crate) fn qualified(output: &QualifiedDustOutput) -> Result<dust::QualifiedDustOutput, PsError> {
     Ok(dust::QualifiedDustOutput {
         initial_value: decimal_u128(&output.initial_value, "a Dust output's initial value")?,
         owner: DustPublicKey(field(&output.owner, "a Dust output's owner")?),
@@ -116,7 +116,7 @@ fn qualified_record(output: &dust::QualifiedDustOutput) -> QualifiedDustOutput {
     }
 }
 
-fn generation(info: &DustGenerationInfo) -> Result<dust::DustGenerationInfo, PsError> {
+pub(crate) fn generation(info: &DustGenerationInfo) -> Result<dust::DustGenerationInfo, PsError> {
     Ok(dust::DustGenerationInfo {
         value: decimal_u128(&info.value, "a generation's Night value")?,
         owner: DustPublicKey(field(&info.owner, "a generation's owner")?),
@@ -125,7 +125,7 @@ fn generation(info: &DustGenerationInfo) -> Result<dust::DustGenerationInfo, PsE
     })
 }
 
-fn parameters(p: &DustParameters) -> Result<dust::DustParameters, PsError> {
+pub(crate) fn parameters(p: &DustParameters) -> Result<dust::DustParameters, PsError> {
     let grace = i128::from(p.dust_grace_period_seconds);
     Ok(dust::DustParameters {
         night_dust_ratio: p.night_dust_ratio,

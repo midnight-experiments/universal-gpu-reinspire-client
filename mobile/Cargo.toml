@@ -4,6 +4,7 @@
 #   the keys         src/keys.rs: a wallet's keys from a mnemonic or a Zswap seed, held behind a handle
 #   the scan         src/scan.rs: the scan kernel (../scan/kernel, `pss-kernel`) built natively
 #   the ledger       src/ledger.rs: the coin and Dust functions and the tree hashes, from `midnight-ledger-v9`
+#   the transfer     src/transfer.rs: the unproved transaction of a shielded transfer with its Dust fee
 #
 # A workspace of its own, as `scan/` is: the ledger's crates need Rust 1.95 or later (`rust-toolchain.toml` here names
 # 1.98.1), while the root workspace keeps 1.92.0 and its `Cargo.lock`, on which the WebAssembly's bytes depend. Taking
@@ -41,9 +42,14 @@ name = "wallet-check"
 path = "src/bin/wallet-check.rs"
 required-features = ["check"]
 
+[[bin]]
+name = "transfer-check"
+path = "src/bin/transfer-check.rs"
+required-features = ["check"]
+
 [features]
 bindgen = ["uniffi/cli"]
-# `wallet-check`, the test binary of the cross-check against the web wallet in Node.
+# `wallet-check` and `transfer-check`, the test binaries of the cross-checks against the web wallet in Node.
 check = ["dep:serde_json", "dep:hex"]
 
 [dependencies]
@@ -59,6 +65,8 @@ transient-crypto = { package = "midnight-transient-crypto", version = "=3.1.0" }
 coin-structure = { package = "midnight-coin-structure", version = "=3.0.1" }
 base-crypto = { package = "midnight-base-crypto", version = "=1.1.1" }
 serialize = { package = "midnight-serialize", version = "=1.2.1" }
+# The in-memory store the ledger's structures live in while a transfer is built (`transfer.rs`).
+storage = { package = "midnight-storage", version = "=3.1.0" }
 uniffi = "0.29"
 # The mnemonic and the HD derivation, as the earlier iOS core (`ios-shielded-umbra-sync`) takes them.
 bip39 = { version = "=2.2.2", default-features = false, features = ["std", "zeroize"] }

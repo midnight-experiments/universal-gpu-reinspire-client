@@ -7,14 +7,14 @@ The wallet's side of UmbraDB's private sync, written once in Rust and built for 
 - **The scan**: the test of every entry of the public commitments file against the wallet's key, on the CPU (the
   ledger's own Rust as WebAssembly) and on the GPU (WebGPU). See [`scan/`](scan/README.md).
 - **For iOS, one static library** ([`mobile/`](mobile/)) with the IPIR+SP client, the wallet's keys, the scan built
-  natively and the ledger's functions the sync needs (`midnight-ledger-v9` 1.0.2), so that the iOS wallet's own logic
-  can be Swift.
+  natively, the ledger's functions the sync needs and the unproved transaction of a shielded transfer
+  (`midnight-ledger-v9` 1.0.2), so that the iOS wallet's own logic can be Swift.
 
 | Platform | Shell | Output (`dist/`) | Consumer |
 |---|---|---|---|
 | Web (browser, Node) | `wasm/`: C-ABI exports, one host import for randomness, no wasm-bindgen | `web/ipir-sp-client.wasm` | [`umbra-web-client`](https://github.com/midnight-experiments/umbra-web-client) |
 | Web, the scan | `scan/`: the kernel's WebAssembly, its wrapper and the WebGPU scan | `web/pss-kernel.wasm`, `web/scan/web/`, `web/scan/webgpu/` | [`umbra-web-client`](https://github.com/midnight-experiments/umbra-web-client) |
-| iOS (and macOS, for command-line tools and `swift test`) | `mobile/`: UniFFI bindings for Swift over the PIR client, the keys, the scan and the ledger's functions | `ios/ps_clientFFI.xcframework` (iPhone, simulator, Mac), `ios/ps_client.swift` | [`umbra-ios-client`](https://github.com/midnight-experiments/umbra-ios-client) |
+| iOS (and macOS, for command-line tools and `swift test`) | `mobile/`: UniFFI bindings for Swift over the PIR client, the keys, the scan, the ledger's functions and the transfer | `ios/ps_clientFFI.xcframework` (iPhone, simulator, Mac), `ios/ps_client.swift` | [`umbra-ios-client`](https://github.com/midnight-experiments/umbra-ios-client) |
 | Android | `uniffi/`: UniFFI bindings for Kotlin (JNA), the PIR client only | `android/jniLibs/<abi>/libps_client.so`, `android/kotlin/…/ps_client.kt` | [`umbra-android-client`](https://github.com/midnight-experiments/umbra-android-client) |
 
 The PIR shells are thin: `wasm/src/lib.rs` and `uniffi/src/pir.rs` call `client/` (`ipir-sp-client`), which wraps the
@@ -117,6 +117,49 @@ by `scripts/vendor-umbradb-vectors.sh`) and against the web wallet's values for 
 `alloc`, …): `scripts/build-ios.sh` fails if it does. `mobile/tests/node/cross-version.mjs` (Node; `npm ci
 --ignore-scripts` there first) checks that the ledger package's two releases read each other's transactions and states
 byte for byte: the web wallet's 1.0.1 and the prover's 1.0.2, the release this library is on.
+
+**The transfer** (`mobile/src/transfer.rs`): the unproved transaction of a shielded transfer with its fee paid by a Dust
+coin, as the web wallet's `draftTransfer` (`src/send/` of `umbra-web-client`) builds it up to the point where it is
+proved, calling the same ledger functions in the same order.
+
+```text
+draftTransfer(keys:shielded:dust:networkId:request:ledgerParameters:now:) -> TransferDraft
+  shielded   ShieldedSpend { coins: [SpendableCoin { coin: ShieldedCoin, position, siblings: [32 × 32 bytes] }],
+                             root: 32 bytes, height }        the coins to spend, in order, and the sync's Zswap root
+  dust       DustFee { coin: QualifiedDustOutput, generationInfo, generationIndex, commitmentSiblings,
+                       generationSiblings, commitmentRoot, generationRoot, height, blockTime, parameters }
+                                                             the Dust coin that pays, its two paths and the sync's roots
+  request    TransferRequest { tokenType: 32 bytes, amount: String, to: String }   to: a shielded address (bech32m)
+  ledgerParameters                                           the ledger parameters in force, serialized
+  now                                                        seconds since 1970; the intent is valid for 30 minutes
+  -> TransferDraft { transaction: bytes, review: TransferReview }
+     TransferReview { tokenType, amount, to, inputs: [TransferInput { position, value, nullifier }],
+                      paymentCommitment, change?, changeCommitment?, rootHeight, root, fee, feeRounds, feeChain,
+                      dustHeight, dustTime, goodUntil, ttl }
+```
+
+- **What it takes is public**: the coins and their Merkle paths (32 siblings each, 32 bytes little-endian, from the
+  leaf's level up), the roots, the Dust coin and its paths, the recipient's address, the amount, the parameters and the
+  time. Each path must lead to its root, or the transfer is refused; so must a coin of another token type, an amount
+  not between 1 and the coins' total, an address of another network, Dust paths with less than a minute left of the
+  grace period, and a wallet without a Dust key. Choosing the coins and the Dust coin is the caller's (the web wallet's
+  `chooseCoins` and `feeChains`); integers that can pass 2^64 are decimal strings, as elsewhere.
+- **What stays secret**: the coin secret key and the Dust secret key stay in `WalletKeys`. **The unproved
+  transaction's bytes are a secret too**: its proofs' inputs hold both secret keys, which the prover needs. They go to
+  the prover and nowhere else: never to a log, a file, a screenshot, or a server other than the wallet owner's prover.
+  The review holds public values only (what a block explorer shows once the transfer is on chain, and the change).
+- **Randomness**: the binding draws from the system's random source. The `check` feature's `StreamRng` gives a fixed
+  stream instead, which the tests use; it is not in the iOS build.
+
+`mobile/tests/transfer.rs` checks the binding against the web wallet: `mobile/tests/transfer/reference.json` holds a
+synthetic chain's public data for a made-up wallet and three transfers the web wallet made from it, each with the seed
+of the randomness its ledger drew, and `state.bin` the synthetic ledger state. With the same stream, the library's
+transaction equals the web wallet's byte for byte; with the system's randomness, every figure that does not depend on
+it is equal; both read back in the ledger crate and are well formed against the state; and what the web wallet refuses
+is refused. `mobile/tests/node/transfer-reference.mts` makes the reference from the web wallet's own functions in Node,
+compares the `transfer-check` binary with it, reads the library's transactions with `@midnightntwrk/ledger-v9` 1.0.2,
+and with `--prove` has a local proof server prove them and a native ledger verifier accept them (its header says how to
+run it). Its transactions come from made-up keys only.
 
 ## Build
 

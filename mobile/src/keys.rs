@@ -10,7 +10,8 @@
 //! A 32-byte Zswap seed in hex is taken too: shielded only, no Dust key and no unshielded address.
 //!
 //! `WalletKeys` keeps the secret keys inside Rust: Swift holds a handle and passes it to the functions that need a
-//! secret (`scan`, `pads`, `coinNullifier`, `dustNullifier`, `successorDustUtxo`). One secret is given out:
+//! secret (`scan`, `pads`, `coinNullifier`, `dustNullifier`, `successorDustUtxo`, `draftTransfer`, whose unproved
+//! transaction carries the coin and Dust secret keys to the prover; see `transfer.rs`). One secret is given out:
 //! `gpu_scan_secret`, the scan's scalar, for a scan on the GPU (see there). The Zswap and Dust secret keys and the
 //! scan's secret are zeroed when the handle is dropped; the seeds, the mnemonic's words and the BIP-32 keys of the
 //! derivation are zeroed as soon as the keys are made. Copies the compiler makes on the stack are not reached.
@@ -300,7 +301,7 @@ fn integer_hex(le: &[u8; 32]) -> String {
     }
 }
 
-fn prefix(kind: &str, network: &str) -> String {
+pub(crate) fn prefix(kind: &str, network: &str) -> String {
     if network == "mainnet" {
         format!("mn_{kind}")
     } else {
@@ -316,7 +317,7 @@ fn bech32m(prefix: &str, data: &[u8]) -> Result<String, PsError> {
 
 /// A non-negative integer, 32 bytes little-endian, in SCALE compact encoding, as the wallet SDK's `DustAddress`
 /// writes a Dust public key (`scaleCompact` in `src/keys.ts`).
-fn scale_compact(le: &[u8; 32]) -> Vec<u8> {
+pub(crate) fn scale_compact(le: &[u8; 32]) -> Vec<u8> {
     let length = le.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
     let small = || le[..8].iter().rev().fold(0u64, |v, b| (v << 8) | *b as u64);
     if length <= 4 {

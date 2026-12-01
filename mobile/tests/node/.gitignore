@@ -1,1 +1,2 @@
+# The ledger package `npm ci --ignore-scripts` installs here for the Node checks; not committed.
 node_modules/

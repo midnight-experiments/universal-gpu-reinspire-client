@@ -2865,6 +2865,7 @@ dependencies = [
  "midnight-coin-structure",
  "midnight-ledger-v9",
  "midnight-serialize",
+ "midnight-storage",
  "midnight-transient-crypto 3.1.0",
  "midnight-zswap",
  "ps-client-mobile",

@@ -6,7 +6,8 @@
 //! - a wallet's keys (`WalletKeys`, `newMnemonic`, `mnemonicIsValid`): `keys.rs`;
 //! - the scan of the commitments file and the pads of a ciphertext (`scan`, `pads`): `scan.rs`, over the scan kernel;
 //! - the ledger's functions the sync needs (`coinCommitment`, `coinNullifier`, the five Dust functions, the tree
-//!   hashes): `ledger.rs`.
+//!   hashes): `ledger.rs`;
+//! - the unproved transaction of a shielded transfer with its Dust fee (`draftTransfer`): `transfer.rs`.
 //!
 //! Conventions of every function: bytes are `Vec<u8>` (`Data` in Swift); a field element (a Dust public key, a Dust
 //! nonce, commitment or nullifier, a tree node) is its 32 bytes little-endian, as the web wallet's `bigIntToLe(x, 32)`;
@@ -23,11 +24,13 @@ pub mod check;
 mod keys;
 mod ledger;
 mod scan;
+mod transfer;
 
 pub use keys::*;
 pub use ledger::*;
 pub use pir::*;
 pub use scan::*;
+pub use transfer::*;
 
 use transient_crypto::curve::Fr;
 
