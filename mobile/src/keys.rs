@@ -10,7 +10,8 @@
 //! A 32-byte Zswap seed in hex is taken too: shielded only, no Dust key and no unshielded address.
 //!
 //! `WalletKeys` keeps the secret keys inside Rust: Swift holds a handle and passes it to the functions that need a
-//! secret (`scan`, `pads`, `coinNullifier`, `dustNullifier`, `successorDustUtxo`). The Zswap and Dust secret keys and the
+//! secret (`scan`, `pads`, `coinNullifier`, `dustNullifier`, `successorDustUtxo`). One secret is given out:
+//! `gpu_scan_secret`, the scan's scalar, for a scan on the GPU (see there). The Zswap and Dust secret keys and the
 //! scan's secret are zeroed when the handle is dropped; the seeds, the mnemonic's words and the BIP-32 keys of the
 //! derivation are zeroed as soon as the keys are made. Copies the compiler makes on the stack are not reached.
 
@@ -145,6 +146,16 @@ impl WalletKeys {
     /// Whether the wallet has a Dust key (it was opened from a mnemonic).
     pub fn has_dust(&self) -> bool {
         self.dust.is_some()
+    }
+
+    /// The encryption secret key's scalar, 32 bytes little-endian: what a scan on the GPU takes (the iOS app's Metal
+    /// scan), which this library cannot run. It is the only secret this library gives out. Whoever holds it can find
+    /// this wallet's shielded coins in the commitments file and read them (their type, value and nonce); it cannot
+    /// spend them, which takes the coin secret key, and it gives nothing of the Dust or unshielded keys. A caller holds
+    /// it for one scan and zeroes its copy; it is never stored, logged or sent. The copy this returns is made by the
+    /// bindings and is not zeroed when they free it.
+    pub fn gpu_scan_secret(&self) -> Vec<u8> {
+        self.scan_secret.to_vec()
     }
 }
 

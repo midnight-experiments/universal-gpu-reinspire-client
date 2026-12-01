@@ -99,6 +99,19 @@ fn scans_the_fixture_chains_commitments_file_with_each_wallets_key() {
     );
 }
 
+/// The scalar a scan on the GPU takes is the scan vector's secret of each wallet: the scalar the CPU scan uses.
+#[test]
+fn the_gpu_scan_secret_is_the_scalar_the_scan_takes() {
+    for wallet in vector("commitments-file/scan.json")["wallets"].as_array().unwrap() {
+        assert_eq!(
+            hex(&keys_of_stream(wallet).gpu_scan_secret()),
+            wallet["secret"].as_str().unwrap(),
+            "wallet {}",
+            wallet["name"]
+        );
+    }
+}
+
 #[test]
 fn a_scan_refuses_a_partial_entry_and_takes_an_empty_file() {
     let keys = keys_of_stream(&vector("commitments-file/scan.json")["wallets"][0]);

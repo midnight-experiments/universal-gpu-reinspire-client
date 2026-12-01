@@ -65,7 +65,11 @@ requestBytes(rows:), responseBytes(cols:), masksBytes(cols:)
 **The keys** (`mobile/src/keys.rs`), derived as the web wallet's `src/keys.ts` derives them: BIP-39 (no passphrase),
 BIP-32 at `m/44'/2400'/0'/role/0` (role 3 Zswap, 2 Dust, 0 Night), the ledger's `ZswapSecretKeys.fromSeed` and
 `DustSecretKey.fromSeed`. The secret keys stay in the `WalletKeys` object and are zeroed when it is released; the
-functions that need one take the object.
+functions that need one take the object. One secret is given out: `gpuScanSecret()`, the encryption secret key's
+scalar, which a scan on the GPU needs and this library cannot run (the iOS app's Metal scan). It finds and reads the
+wallet's shielded coins; it cannot spend them (that takes the coin secret key) and gives nothing of the Dust or
+unshielded keys. The caller keeps it for one scan and zeroes its copy; the copy the bindings make is not zeroed when
+they free it.
 
 ```text
 WalletKeys.fromSecret(secret:)          a mnemonic, or 64 hex digits (with or without 0x) read as a Zswap seed
@@ -75,6 +79,7 @@ WalletKeys.fromZswapSeed(seed:)         32 bytes: shielded only (no Dust key, no
 .dustPublicKey() -> 32 bytes?, .unshieldedAddress() -> 32 bytes?, .hasDust() -> Bool
 .walletId() -> String                   first 24 hex digits of SHA-256("<coin pk>/<encryption pk>/<Dust pk in hex>")
 .addresses(network:) -> WalletAddresses { shielded, unshielded?, dust? }   bech32m, mn_<kind>[_<network>]
+.gpuScanSecret() -> 32 bytes            the encryption secret key's scalar, for a scan on the GPU (below)
 newMnemonic() -> String                 24 words from the system's random source
 mnemonicIsValid(mnemonic:) -> Bool
 ```
