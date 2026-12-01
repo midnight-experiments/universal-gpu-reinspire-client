@@ -6,18 +6,26 @@ The wallet's side of UmbraDB's private sync, written once in Rust and built for 
   `ipir-sp-1`): load a table's published masks, build the request for one row, and decode the server's answer.
 - **The scan**: the test of every entry of the public commitments file against the wallet's key, on the CPU (the
   ledger's own Rust as WebAssembly) and on the GPU (WebGPU). See [`scan/`](scan/README.md).
+- **For iOS, one static library** ([`mobile/`](mobile/)) with the IPIR+SP client, the wallet's keys, the scan built
+  natively and the ledger's functions the sync needs (`midnight-ledger-v9` 1.0.1), so that the iOS wallet's own logic
+  can be Swift.
 
 | Platform | Shell | Output (`dist/`) | Consumer |
 |---|---|---|---|
 | Web (browser, Node) | `wasm/`: C-ABI exports, one host import for randomness, no wasm-bindgen | `web/ipir-sp-client.wasm` | [`umbra-web-client`](https://github.com/midnight-experiments/umbra-web-client) |
 | Web, the scan | `scan/`: the kernel's WebAssembly, its wrapper and the WebGPU scan | `web/pss-kernel.wasm`, `web/scan/web/`, `web/scan/webgpu/` | [`umbra-web-client`](https://github.com/midnight-experiments/umbra-web-client) |
-| iOS | `uniffi/`: UniFFI bindings for Swift | `ios/ps_clientFFI.xcframework`, `ios/ps_client.swift` | [`umbra-ios-client`](https://github.com/midnight-experiments/umbra-ios-client) |
-| Android | `uniffi/`: UniFFI bindings for Kotlin (JNA) | `android/jniLibs/<abi>/libps_client.so`, `android/kotlin/…/ps_client.kt` | [`umbra-android-client`](https://github.com/midnight-experiments/umbra-android-client) |
+| iOS (and macOS, for command-line tools and `swift test`) | `mobile/`: UniFFI bindings for Swift over the PIR client, the keys, the scan and the ledger's functions | `ios/ps_clientFFI.xcframework` (iPhone, simulator, Mac), `ios/ps_client.swift` | [`umbra-ios-client`](https://github.com/midnight-experiments/umbra-ios-client) |
+| Android | `uniffi/`: UniFFI bindings for Kotlin (JNA), the PIR client only | `android/jniLibs/<abi>/libps_client.so`, `android/kotlin/…/ps_client.kt` | [`umbra-android-client`](https://github.com/midnight-experiments/umbra-android-client) |
 
-Both shells are thin: `wasm/src/lib.rs` and `uniffi/src/lib.rs` call `client/` (`ipir-sp-client`), which wraps the
+The PIR shells are thin: `wasm/src/lib.rs` and `uniffi/src/pir.rs` call `client/` (`ipir-sp-client`), which wraps the
 upstream crates in `vendor/ipir-sp/` (at `791b528`, with the patches of `patches/`). `client/`, `wasm/`, `patches/`
 and `vendor/` are UmbraDB's own, unchanged, and the WebAssembly built here has the bytes of UmbraDB's
 (`reference/ipir-sp-client.wasm.sha256`). [`ORIGIN.md`](ORIGIN.md) says where each file comes from.
+
+`mobile/` is a workspace of its own, as `scan/` is: the ledger's crates need Rust 1.95 or later, and it builds with
+1.98.1 (`mobile/rust-toolchain.toml`), while the root workspace keeps 1.92.0 and the `Cargo.lock` on which the
+WebAssembly's bytes depend. It includes `uniffi/src/pir.rs` as it is, and its library keeps the name `ps_client`, so the
+Swift module is still `ps_clientFFI` and the bindings `ps_client.swift`.
 
 ## The profile `ipir-sp-1`
 
@@ -33,29 +41,86 @@ and `vendor/` are UmbraDB's own, unchanged, and the WebAssembly built here has t
 
 **Changed from the first version of this repository** (the proof of concept's `pss-ipir-core`): a setup took a seed
 and a snapshot digest and depended on the column count; the WebAssembly was `pss-ipir.wasm` and gave out pointers,
-where `ipir-sp-client.wasm` gives opaque handles and checks every draw of randomness. The iOS and Android shells
-still call the earlier constructor and have not been moved to this one.
+where `ipir-sp-client.wasm` gives opaque handles and checks every draw of randomness. The Android shell still calls
+the earlier constructor and has not been moved to this one; the iOS shell has.
 
-## The API the bindings expose (`uniffi/src/lib.rs`)
+## The API the bindings expose
+
+The Swift names, as UniFFI writes them. Bytes are `Data`; a field element (a Dust public key, a Dust nonce, commitment
+or nullifier, a tree node) is its 32 bytes little-endian, as the web wallet's `bigIntToLe(x, 32)`; a value that can
+pass 2^64 (a coin's value, a Dust value, a fee, a Night value) is a decimal `String`; a time is seconds since 1970 as
+`UInt64`. Every refusal is `PsError.Failed(reason)`, and no reason holds a secret. Android's Kotlin bindings have the
+PIR client only.
+
+**The PIR client** (`uniffi/src/pir.rs`; iOS and Android)
 
 ```text
-PsClient(rows, cols, masks)                                         expand the setup, load the masks
+PsClient(rows:cols:masks:)                                   expand the setup, load the masks
 PsClient.setupId() -> 32 bytes
-PsClient.request(row) -> PsRequest                                  fresh secret; PsRequest.bytes() is sent
-PsClient.decode(request, answer) -> bytes                           the row, u16 little-endian (2 × cols bytes)
-requestBytes(rows), responseBytes(cols), masksBytes(cols)
-errors: PsError.Failed(reason)
+PsClient.request(row:) -> PsRequest                          fresh secret; PsRequest.bytes() is sent
+PsClient.decode(request:answer:) -> bytes                    the row, u16 little-endian (2 × cols bytes)
+requestBytes(rows:), responseBytes(cols:), masksBytes(cols:)
 ```
+
+**The keys** (`mobile/src/keys.rs`), derived as the web wallet's `src/keys.ts` derives them: BIP-39 (no passphrase),
+BIP-32 at `m/44'/2400'/0'/role/0` (role 3 Zswap, 2 Dust, 0 Night), the ledger's `ZswapSecretKeys.fromSeed` and
+`DustSecretKey.fromSeed`. The secret keys stay in the `WalletKeys` object and are zeroed when it is released; the
+functions that need one take the object.
+
+```text
+WalletKeys.fromSecret(secret:)          a mnemonic, or 64 hex digits (with or without 0x) read as a Zswap seed
+WalletKeys.fromMnemonic(mnemonic:)      12 to 24 words, trimmed, lower-cased, joined by single spaces; else refused
+WalletKeys.fromZswapSeed(seed:)         32 bytes: shielded only (no Dust key, no unshielded address)
+.coinPublicKey(), .encryptionPublicKey() -> 32 bytes
+.dustPublicKey() -> 32 bytes?, .unshieldedAddress() -> 32 bytes?, .hasDust() -> Bool
+.walletId() -> String                   first 24 hex digits of SHA-256("<coin pk>/<encryption pk>/<Dust pk in hex>")
+.addresses(network:) -> WalletAddresses { shielded, unshielded?, dust? }   bech32m, mn_<kind>[_<network>]
+newMnemonic() -> String                 24 words from the system's random source
+mnemonicIsValid(mnemonic:) -> Bool
+```
+
+**The scan** (`mobile/src/scan.rs`, the scan kernel built natively; the same results as `scan/web/kernel.ts`)
+
+```text
+scanEntryBytes() -> 36
+scan(entries:keys:) -> [UInt32]         positions of the 36-byte entries that pass the ownership test (one thread)
+pads(point:keys:) -> 192 bytes?         the six pads Poseidon(k, i) of a ciphertext's point; nil if the ledger refuses it
+```
+
+**The ledger's functions** (`mobile/src/ledger.rs`, `midnight-ledger-v9` 1.0.1, the release of the web wallet's
+`@midnightntwrk/ledger-v9` 1.0.1; each is the package's function of the same name)
+
+```text
+coinCommitment(coin:coinPublicKey:) -> 32 bytes          ShieldedCoin { nonce, tokenType, value }; the kernel's commitment
+coinNullifier(coin:keys:) -> 32 bytes
+dustFirstNonce(backingNight:owner:) -> 32 bytes
+dustCommitment(output:) -> 32 bytes                      QualifiedDustOutput { initialValue, owner, nonce, seq, ctime,
+dustNullifier(output:keys:) -> 32 bytes                                        backingNight, mtIndex }
+successorDustUtxo(output:now:subtractFee:newCommitmentIndex:generationInfo:keys:dustParameters:) -> QualifiedDustOutput
+updatedValue(ctime:initialValue:generationInfo:now:dustParameters:) -> String
+                                         DustGenerationInfo { value, owner, nonce, dtime? }  (dtime nil: unspent)
+                                         DustParameters { nightDustRatio, generationDecayRate, dustGracePeriodSeconds }
+treeLeaf(value:) -> 32 bytes             the leaf of a stored value in the Zswap, Dust commitment or generation tree
+treeNode(left:right:) -> 32 bytes        the node above two nodes (Poseidon of two elements, the kernel's hash2)
+dustGenerationValue(generationInfo:) -> 32 bytes   what a generation tree's position stores (UmbraDB's generationValue)
+```
+
+`mobile/tests/` checks them against UmbraDB's client vectors (`mobile/tests/vectors/`, copied from UmbraDB `a7bcd41e`
+by `scripts/vendor-umbradb-vectors.sh`) and against the web wallet's values for fixed test secrets
+(`mobile/tests/web-wallet-reference.json`). The library exports none of the scan kernel's WebAssembly names (`scan`,
+`alloc`, …): `scripts/build-ios.sh` fails if it does.
 
 ## Build
 
-Rust 1.92.0 with the targets in `rust-toolchain.toml` (rustup installs them). Builds use `nice -n 10` and `-j 4`; set
-`JOBS` to change the job count.
+Rust 1.92.0 with the targets in `rust-toolchain.toml` (rustup installs them); the iOS library, Rust 1.98.1 with the
+targets in `mobile/rust-toolchain.toml`. Builds use `nice -n 10` and `-j 4`; set `JOBS` to change the job count.
 
 ```sh
-scripts/test.sh            # cargo fmt --check, the client's tests and vectors, the round trips, the wasm digest check
+scripts/test.sh            # cargo fmt --check, the client's tests and vectors, the round trips, the wasm digest check,
+                           # the iOS library's tests
 scripts/build-web.sh       # dist/web/: ipir-sp-client.wasm (checked against reference/), the scan kernel and sources
-scripts/build-ios.sh       # dist/ios/ (needs Xcode)
+scripts/build-ios.sh       # dist/ios/: the XCFramework (iPhone, simulator, Mac) and ps_client.swift (needs Xcode)
+scripts/vendor-umbradb-vectors.sh <UmbraDB clone> <commit>   # mobile/tests/vectors/ from that commit
 scripts/build-android.sh   # dist/android/ (needs cargo-ndk and ANDROID_NDK_HOME; NDK r27c used)
 scripts/build-server.sh    # target/release/ps-server, which the platform round trips answer with
 scan/kernel/build.sh --check   # rebuilds the scan kernel in Docker and compares it with the committed one
