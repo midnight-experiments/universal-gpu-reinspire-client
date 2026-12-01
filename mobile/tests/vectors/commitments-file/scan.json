@@ -1,0 +1,97 @@
+{
+  "about": "The scan of the last file of fixture-chain.json (docs/private-sync/shielded/scan.md). Per wallet: the 32-byte stream its keys were made from (ZswapSecretKeys.fromSeed), the bytes of its keys' encryptionSecretKey.yesIKnowTheSecurityImplicationsOfThis_serialize() (serialized), its encryption secret as the scalar the scan takes, decoded from them (32 bytes, little-endian), pad 0 = Poseidon(Poseidon(k*.u, k*.v), 0) of each entry's point, k* = point x secret (32 bytes, little-endian; null for an entry of zeros), and the positions whose 4 bytes equal its pad's first 4. element0 is each output's whole element 0 (null without a ciphertext): a wallet's own outputs have it equal to their pad 0. candidates: a file of A's entry, an entry forged with B's point and the 4 bytes A's pad 0 gives for it, and B's entry: A's scan matches the first two, and only the first settles (its whole element 0, or the output's record, says so).",
+  "wallets": [
+    {
+      "name": "A",
+      "stream": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "serialized": "7347ac7cd5413691919882b7c33ddb57f7852cbacdfedb76231c51aa191d96f101",
+      "secret": "47ac7cd5413691919882b7c33ddb57f7852cbacdfedb76231c51aa191d96f101",
+      "pads": [
+        "33f7bf28ad82548247e926d11c77d32cccc20ba2fbc903e6debb844e87797024",
+        "0843371e32be9a6ff3f9e091d1c993a987fbefa6a45a62f99945d12e6aa81c00",
+        "009d72904c396905589a83f0073451089b260fa0b0782379e23f2714bfab1205",
+        "289a49a428ff517357f0d6a6b5a8a0650d090d78c2e98c1428d2f83e9d07870c",
+        "21f40e755fe3c03bbc8719fe691f1067c4e170dc5fcb97a19866cebc2e047422",
+        null,
+        "80053d41cb204bed11da6ff18d87e4e6ddb562574a06dc57f5f5e77a5e89873f",
+        "cf44c0ccbf1b569abaa066cf9c921ceba74349394728649b53e865b1d73d6c57",
+        "ad0db2ad1b4992610e385b8ee6a9e45f852d638e92910ac6ac18690be7c9572f",
+        "e27a78934a72efbc3c55867dddc6a6d1d566d3014bb1d019e6aba9c1553afc16",
+        "02e85914bdf9e29604ae02e085012e6f31b430f354e0035cda1f834904633a44",
+        "27ca47300837c1894a5dee21bdae9e8cc62502c9488e2f495bac8920cf1de04d",
+        "c967f22bea3ddcb5c04639d6c281850315d25ff398c719bc729c06b46885be07",
+        "2cdbca7afaa5496d250621f780dadb51180b3dabf1ea8b36c06fc2fba12db108",
+        "51bb127e21605765a50fee5910cb6800d6fe2b2568c3e95d552f01ecccb69d02"
+      ],
+      "matches": [
+        0,
+        1,
+        2,
+        6,
+        8,
+        9,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "name": "B",
+      "stream": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "serialized": "73e37c9359f3e6732ea9ee2df635054452cca9df062fd91e9c64bcb30c23619e07",
+      "secret": "e37c9359f3e6732ea9ee2df635054452cca9df062fd91e9c64bcb30c23619e07",
+      "pads": [
+        "20a2f2d58442921f2871a55bf3c22c9e1cb09534348b1cd5b0d0d5d3e2587b10",
+        "363802bcf21dc5b6ae3cead0b250922b0d945bb5f1ad0a64d4fa3e699e978b3c",
+        "870abef609a4ca34ad3b9a43fdb0716a4e6acbef6cf1b7127a5a5c68ce9d1409",
+        "d92e2020ed743de0afa04b2deee8dbbd46a2ba6bb1c34f951bb47d705094ea4a",
+        "17df79e50fe9f73c0fbed898923a561b90df40054f20d5372a43739bf9136b6f",
+        null,
+        "575b017b410de33bdf2ab748b6c531000846c285611bdde5f480670ca80a0a6b",
+        "837c8bc6ef8329ae2de9707dc2796d6fc45d614f1ceafd195c687e3203b4d32e",
+        "2805f961021d3810911d9231b197cfe978734a8f0bdfccc6233fd62d31dd3f25",
+        "e0856e6139a8f65d71875c8f37c53b5099ab0569c0b9728402f9ea3ab895b947",
+        "cdb374e3b39502f3da513518d92080289a94b361af0ee7a803b241f353dbd149",
+        "2b6a8d2e0cb119260f018784ffe50e894d1d08c6e095c766bbc1d854205c7427",
+        "f14aef9e269e0d7f8f01e341660d7c70ea3195199bb7f290efdc8ef498417a60",
+        "3b37b5da8696df8c9c8a23f5c95ef8fc65f2a513942cac583ae21b81de3c975a",
+        "183264f26d64f4da9709cb8112d153be33bf89285c6b60f0dc749d7ee2425b64"
+      ],
+      "matches": [
+        3,
+        4,
+        7,
+        10,
+        14
+      ]
+    }
+  ],
+  "element0": [
+    "33f7bf28ad82548247e926d11c77d32cccc20ba2fbc903e6debb844e87797024",
+    "0843371e32be9a6ff3f9e091d1c993a987fbefa6a45a62f99945d12e6aa81c00",
+    "009d72904c396905589a83f0073451089b260fa0b0782379e23f2714bfab1205",
+    "d92e2020ed743de0afa04b2deee8dbbd46a2ba6bb1c34f951bb47d705094ea4a",
+    "17df79e50fe9f73c0fbed898923a561b90df40054f20d5372a43739bf9136b6f",
+    null,
+    "80053d41cb204bed11da6ff18d87e4e6ddb562574a06dc57f5f5e77a5e89873f",
+    "837c8bc6ef8329ae2de9707dc2796d6fc45d614f1ceafd195c687e3203b4d32e",
+    "ad0db2ad1b4992610e385b8ee6a9e45f852d638e92910ac6ac18690be7c9572f",
+    "e27a78934a72efbc3c55867dddc6a6d1d566d3014bb1d019e6aba9c1553afc16",
+    "cdb374e3b39502f3da513518d92080289a94b361af0ee7a803b241f353dbd149",
+    "27ca47300837c1894a5dee21bdae9e8cc62502c9488e2f495bac8920cf1de04d",
+    "c967f22bea3ddcb5c04639d6c281850315d25ff398c719bc729c06b46885be07",
+    "2cdbca7afaa5496d250621f780dadb51180b3dabf1ea8b36c06fc2fba12db108",
+    "183264f26d64f4da9709cb8112d153be33bf89285c6b60f0dc749d7ee2425b64"
+  ],
+  "candidates": {
+    "wallet": "A",
+    "file": "7b3dc658713672bde5f25ebeb14f8a7c7c29c90f6a6bb891735d64a0b2cff65733f7bf283599c7fac3b6d10e12e722ff3f6868300241d2eeea716ef97ea3ae43ce8d07a2289a49a43599c7fac3b6d10e12e722ff3f6868300241d2eeea716ef97ea3ae43ce8d07a2d92e2020",
+    "matches": [
+      0,
+      1
+    ],
+    "settled": [
+      0
+    ]
+  }
+}

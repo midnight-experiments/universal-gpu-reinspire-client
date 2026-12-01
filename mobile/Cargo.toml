@@ -1,0 +1,97 @@
+# ps-client-mobile: the one static library of the iOS app (`scripts/build-ios.sh`), with UniFFI bindings for Swift.
+#
+#   the PIR client   ../uniffi/src/pir.rs, the same source as `ps-client` (PsClient, PsRequest, the three sizes)
+#   the keys         src/keys.rs: a wallet's keys from a mnemonic or a Zswap seed, held behind a handle
+#   the scan         src/scan.rs: the scan kernel (../scan/kernel, `pss-kernel`) built natively
+#   the ledger       src/ledger.rs: the coin and Dust functions and the tree hashes, from `midnight-ledger-v9`
+#
+# A workspace of its own, as `scan/` is: the ledger's crates need Rust 1.95 or later (`rust-toolchain.toml` here names
+# 1.98.1), while the root workspace keeps 1.92.0 and its `Cargo.lock`, on which the WebAssembly's bytes depend. Taking
+# the ledger into the root workspace would change 54 entries of that lock. The library keeps the name `ps_client`, so
+# the Swift module (`ps_clientFFI`) and the bindings' file (`ps_client.swift`) keep theirs.
+#
+# `Cargo.lock` started as the scan kernel's (`../scan/kernel/Cargo.lock`) with the ledger added (`midnight-storage`
+# held at 3.0.0, the version the ledger release's own lock file names); cargo then added the PIR client's and the
+# bindings' crates. A crate both use keeps the kernel's version (`rand` 0.8.5, `rayon` 1.11.0, `libc` 0.2.184, where
+# the root workspace's lock has 0.8.6, 1.12.0 and 0.2.186). Build with `--locked`.
+[package]
+name = "ps-client-mobile"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "Apache-2.0"
+publish = false
+description = "The iOS library of the PIR wallet: the IPIR+SP client, the wallet's keys, the scan and the ledger's functions, with UniFFI bindings for Swift."
+
+[workspace]
+
+[lib]
+name = "ps_client"
+# `lib` for the tests and the binaries; `scripts/build-ios.sh` builds the static library alone
+# (`cargo rustc --crate-type staticlib`), since cargo runs no link-time optimization when `lib` is listed beside it.
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[[bin]]
+name = "wallet-check"
+path = "src/bin/wallet-check.rs"
+required-features = ["check"]
+
+[features]
+bindgen = ["uniffi/cli"]
+# `wallet-check`, the test binary of the cross-check against the web wallet in Node.
+check = ["dep:serde_json", "dep:hex"]
+
+[dependencies]
+ipir-sp-client = { path = "../client" }
+pss-kernel = { path = "../scan/kernel" }
+# The ledger release of the web wallet's package `@midnightntwrk/ledger-v9` 1.0.1, and its lower crates at the
+# versions it and the scan kernel take.
+ledger = { package = "midnight-ledger-v9", version = "=1.0.1" }
+zswap = { package = "midnight-zswap", version = "=9.0.1" }
+transient-crypto = { package = "midnight-transient-crypto", version = "=3.0.1" }
+coin-structure = { package = "midnight-coin-structure", version = "=3.0.1" }
+base-crypto = { package = "midnight-base-crypto", version = "=1.1.1" }
+serialize = { package = "midnight-serialize", version = "=1.2.1" }
+uniffi = "0.29"
+# The mnemonic and the HD derivation, as the earlier iOS core (`ios-shielded-umbra-sync`) takes them.
+bip39 = { version = "=2.2.2", default-features = false, features = ["std", "zeroize"] }
+bip32 = { version = "=0.5.3", default-features = false, features = ["secp256k1", "std"] }
+bech32 = { version = "0.11", default-features = false, features = ["alloc"] }
+sha2 = "0.10"
+zeroize = "1.8"
+rand = "0.8"
+serde_json = { version = "1", optional = true }
+hex = { version = "0.4", optional = true }
+
+[dev-dependencies]
+# The crate itself with `check`, for `tests/web_wallet.rs`, as `client/` takes itself with `seeded-requests`.
+ps-client-mobile = { path = ".", features = ["check"] }
+serde_json = "1"
+hex = "0.4"
+
+# The release profile of the root workspace.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+# The iOS libraries: full link-time optimization and stripped, unwinding kept (UniFFI turns a panic into an error).
+[profile.mobile]
+inherits = "release"
+lto = true
+debug = false
+strip = "symbols"
+
+# As the root workspace: spiral-rs's 128-bit Barrett reduction relies on wrapping u64 arithmetic, which debug overflow
+# checks turn into a panic.
+[profile.dev.package.valar-spiral-rs]
+overflow-checks = false
+
+# The tests run curve arithmetic over the vectors; optimize the dependencies even in test builds.
+[profile.dev.package."*"]
+opt-level = 3

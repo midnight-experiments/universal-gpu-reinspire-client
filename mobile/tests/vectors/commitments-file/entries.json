@@ -1,0 +1,130 @@
+{
+  "about": "The entry of file/commitments of real Preprod outputs (docs/private-sync/shielded/commitments-file.md): each output of the output ciphertext vector (test/private-sync/vectors/output-ciphertext/outputs.json) with its 36-byte entry, the first 36 bytes of its ciphertext (the point and the first 4 bytes of element 0), or 36 zero bytes for the output a contract owns, which has no ciphertext. `parts` is the point and the 4 bytes of each entry that has them.",
+  "source": "test/private-sync/vectors/output-ciphertext/outputs.json, its outputs' height, indexes, tree position, commitment, evidence and ciphertext.",
+  "entryBytes": 36,
+  "outputs": [
+    {
+      "height": 0,
+      "txIndex": 3,
+      "eventIndex": 0,
+      "treeIndex": 0,
+      "commitment": "09b6cec2ad9868f5c90e74c8dc234dbb0ce3368bdcf6c3d9eeab338c6b6ba59f",
+      "evidence": "ciphertext",
+      "ciphertext": "a91c73b8fc1f60b80f0ee0acc90ce496e8b652fac63191578438265e9d9788cb158704a7be2051701989628ad93ad4ec49a54ca8a35275d2ee76e61716d148473a2f4828a407500dd4add27d425703d4c9760510d00fcd95ae9e2aface597b23199b51af1bf039757a652255806fa2b6f432783e1d154b56d13655684a718d0731206271c77ffbac8ae4861ff40497c82987998bfce13224cf5fc2831a15e71d59b8179457ce61d507c2639a31dbe2d27380d4eb295c3cb508cd3f298ac02d45f89bc425e2514f3d8719c5473c0220cbe1864e8dbf8059314b41edb84c1baa15",
+      "entry": "a91c73b8fc1f60b80f0ee0acc90ce496e8b652fac63191578438265e9d9788cb158704a7",
+      "parts": {
+        "point": "a91c73b8fc1f60b80f0ee0acc90ce496e8b652fac63191578438265e9d9788cb",
+        "tag": "158704a7"
+      }
+    },
+    {
+      "height": 0,
+      "txIndex": 3,
+      "eventIndex": 1,
+      "treeIndex": 1,
+      "commitment": "10c6ae16a85e23e74f8a5f87d661118ee2b1acea3eaefaab3450a5595e300fc9",
+      "evidence": "ciphertext",
+      "ciphertext": "ef1fedcc557ec5abbf80be1f26369d10beefde5972149cf69dd69878020283a715ef0b9fb07a53412f06b126161677a9c5e2d772606cf5fa074478fd6e926732dd627f7dea257ab3b8600c015f60d6f104fdbd113202a141dcac7cba3654b4206bc82ada37d7c8d3b0b314410d2eee438bc4bcd891552f086ca3341eeaa9c454a68f3a34cbd821e0b2fde27c1d33acc6a8c28675dec47428ec036449e670830f9e130bd2763adcfdd76b22d774cecc9c36a871cdcd4d7fccff27c3c91158f917dec59f15d242611306fee89f1b1be5e7cc89ba46a224d0f1be87c6924e5ad012",
+      "entry": "ef1fedcc557ec5abbf80be1f26369d10beefde5972149cf69dd69878020283a715ef0b9f",
+      "parts": {
+        "point": "ef1fedcc557ec5abbf80be1f26369d10beefde5972149cf69dd69878020283a7",
+        "tag": "15ef0b9f"
+      }
+    },
+    {
+      "height": 1207,
+      "txIndex": 0,
+      "eventIndex": 1,
+      "treeIndex": 28,
+      "commitment": "3e34b34aaf37734295bd872122ee71b55e1392ffb2fdd89185a047ac60c20582",
+      "evidence": "ciphertext",
+      "ciphertext": "fa6a32dcb3a38e84d887d0197c31fadd57bf07aabd768cb078ee89c3edd103c1b01b12bf12cdede1e53b60a4887138a0cda909cf49126db6ed2fede491c3012ce183ce095653cab461dd6301109f772689c533a58a24dda2187f396ac7fbe212e2c963a3341c0f23658e4c13b62b12efc2e7eba0edd805acc93f95ef6ce43c6629a165d39fb0422f1394ebc874368ac63ae4c2a5293bd99b5d69ccaae12b9b321d976ba9e605812bda2249cc73fc77307ca2f4bbedd7ba8975acaa70351bc801c4620dde4fdbde68a141de9992b07080376d217c695b7d4d3bb71accc5063460",
+      "entry": "fa6a32dcb3a38e84d887d0197c31fadd57bf07aabd768cb078ee89c3edd103c1b01b12bf",
+      "parts": {
+        "point": "fa6a32dcb3a38e84d887d0197c31fadd57bf07aabd768cb078ee89c3edd103c1",
+        "tag": "b01b12bf"
+      }
+    },
+    {
+      "height": 1207,
+      "txIndex": 0,
+      "eventIndex": 2,
+      "treeIndex": 29,
+      "commitment": "7167668a74d5006a56271c52242073e74fb39d1b95b07f3d1e70b1c05cbb4ad2",
+      "evidence": "ciphertext",
+      "ciphertext": "988463bd540f33552f32f6bd5557a003d80159e8d0e70b7161cc05dd1b649037a97716cb0da17cef3b83f2d6c11975fc0dbd439bc6215d6e53454b77dc733700a67c02a71ea88e597fc6cdaec225a718f1b2eafedd018c08af55d41a8471ed4e6ecfacdcc609e5ef55c6d30e2ab0cae7d39395deac18f17d3b763353f2578108409c13399d51e1011504a75ae4aeb7d0f402c5431c86713f48586f71bc4b8364ab2aca72ab94b28b819076607876cc82402d1c5aeefaaaee37ffd246e841f734f883a3fab55c59cbd38f931c3d792f1243f604012ec950411a0506a988c46b24",
+      "entry": "988463bd540f33552f32f6bd5557a003d80159e8d0e70b7161cc05dd1b649037a97716cb",
+      "parts": {
+        "point": "988463bd540f33552f32f6bd5557a003d80159e8d0e70b7161cc05dd1b649037",
+        "tag": "a97716cb"
+      }
+    },
+    {
+      "height": 1458,
+      "txIndex": 0,
+      "eventIndex": 1,
+      "treeIndex": 30,
+      "commitment": "51db08e4a50ee93bebd90c53459a9f2e550d3a34d202fab61353737efa7c38ff",
+      "evidence": "ciphertext",
+      "ciphertext": "f43eb7d9b10ad106e6581da02a19eb0afc5445654d91ec50cbd341d18b7c19071cf9a42b5fcecf5a35bb374ed636e66eb6a4cb0f1cd0dc795c603fa446094434f11f702f9dec0177af57a7b780c8658d083f8fecac637b716cb259389d9efb33a8b7e75a1a7639f39e8dc93dc55844f070af3cf8a145f4319ee0f26b87a4077029329a4112f836f666a7cd719db34233ef3e525ea11464e81bdc068c7335e33675d86e9467f88e1330fe34c0ed81087b054a1051366e924613be187bbbbe6357707349e917d463ae096b338315eea1f25bc9b7f5449a79ca95a37eaf5d56b45c",
+      "entry": "f43eb7d9b10ad106e6581da02a19eb0afc5445654d91ec50cbd341d18b7c19071cf9a42b",
+      "parts": {
+        "point": "f43eb7d9b10ad106e6581da02a19eb0afc5445654d91ec50cbd341d18b7c1907",
+        "tag": "1cf9a42b"
+      }
+    },
+    {
+      "height": 1458,
+      "txIndex": 0,
+      "eventIndex": 2,
+      "treeIndex": 31,
+      "commitment": "cc936908c600f916d0aeb1b3ec2f9a7d7a1a17de3ca80886c0cec873bc633dcc",
+      "evidence": "ciphertext",
+      "ciphertext": "25dc9194a3f1bece64b39d49c0675d9ea4350274ce47e65c2dfeeb090d98550992852277a273c19461b0497ed0f0b22ec4dad7003833d7cea8a2f5297e6ec62301626301a936a2bccc69feaa3fa6799cf1645129ee5f6e245742f04f1b32300dea72061a4f719743c9b77e3ebdc292be4011f0987283fcf610a4dc14e9831d4e33c7ba76c497671181f1e5f2befd81ff273d1eff27dae47c8797f80dbbc8866754e2390c310d23ceadd60499619c7f3c5eb8bbad30f8af2392a0fc1842c0fd3d7e5e4bbfaf48c4ce81f6f0afc8054cb1888aa80adbeb47f65eca5625971fb109",
+      "entry": "25dc9194a3f1bece64b39d49c0675d9ea4350274ce47e65c2dfeeb090d98550992852277",
+      "parts": {
+        "point": "25dc9194a3f1bece64b39d49c0675d9ea4350274ce47e65c2dfeeb090d985509",
+        "tag": "92852277"
+      }
+    },
+    {
+      "height": 1716,
+      "txIndex": 0,
+      "eventIndex": 1,
+      "treeIndex": 32,
+      "commitment": "577cb05b58351b6296b7d6410a5e4f0b9fec816049088c31c52fab91e05faef7",
+      "evidence": "ciphertext",
+      "ciphertext": "ecc86c519922e5c98888fbdd28f3aa6f4db24cf5f54b6b395dcf43c62dc77e40e7d2e4e45fd349e4b459cdc358a5fc79bf9e8bfe56756d0ac211664d5b11df2ec70176a09da1c3c401d90d3cb5ac3157eedfd39abfcd5b6d8082e147199f7c25fc0b913bba38006edc764c2e68dd2ea244e31a1d7abfcf1984b9ffd747d2c3125f50a9813b217fb44b8e1f8a788386c0f6024e6191225a8c80b9eea21d819a6019aca975da6563638d7690ebf49e08071e23548b39ba5ada88c029a0de1d421fc85ee730ab37af2fb5ab2be470bc72422e777cc846377d65cae9d6cb8eabc14d",
+      "entry": "ecc86c519922e5c98888fbdd28f3aa6f4db24cf5f54b6b395dcf43c62dc77e40e7d2e4e4",
+      "parts": {
+        "point": "ecc86c519922e5c98888fbdd28f3aa6f4db24cf5f54b6b395dcf43c62dc77e40",
+        "tag": "e7d2e4e4"
+      }
+    },
+    {
+      "height": 1716,
+      "txIndex": 0,
+      "eventIndex": 2,
+      "treeIndex": 33,
+      "commitment": "fb9086260a5b14763df114b408357184ea4584ec439874ee1a0c31e198473fc7",
+      "evidence": "ciphertext",
+      "ciphertext": "a0f9f1f32bcbcc32f5a2a238284bf809db34075fd79f83c4421e06ed6911c80574e145a41afa8bf8a8285effe02fd4e6ed93c3ce1cab4fbb526d17135521573562cde4d2fb19a3c7a9cf79a845dacec1968439659d39f0caf01cc08036682b0939e51b24ccd176d22e72b4bb9dbbc5deae382d9e28268791439057e9c24fbe2a19b8073ac9d8873032f49957f3424c6028489d9a6cbfd2ff01c559778e903e29a68ae6c4bce98ace0327a7af1e6facca90317ee691302e71b660368c4d77890d1a7e7f64032ad52aa133c89d8abea59c8bf680e57d48a356ce1250a43e31e053",
+      "entry": "a0f9f1f32bcbcc32f5a2a238284bf809db34075fd79f83c4421e06ed6911c80574e145a4",
+      "parts": {
+        "point": "a0f9f1f32bcbcc32f5a2a238284bf809db34075fd79f83c4421e06ed6911c805",
+        "tag": "74e145a4"
+      }
+    },
+    {
+      "height": 2008099,
+      "txIndex": 0,
+      "eventIndex": 2,
+      "treeIndex": 17936,
+      "commitment": "18cdbc434ac63c76c99a34bb4d4ab593b9fdd99670a5ecccb757395db05cc68d",
+      "evidence": "none",
+      "ciphertext": null,
+      "entry": "000000000000000000000000000000000000000000000000000000000000000000000000",
+      "parts": null
+    }
+  ]
+}

@@ -1,0 +1,194 @@
+{
+ "about": "The first-coins fixture world of docs/private-sync/dust/first-coins.md: a test era beginning at block 2 whose first coins belong to two test wallets (A and B, Dust keys from fixed test seeds) among other owners', with a coin whose key shares A's 4 bytes, and Nights spent. Per height: the map and the change log (hex), their entries and etags (SHA-256 of the bytes), and the date map's second counter (the first coins before the block). For wallet A at the last height: its key (32 bytes little-endian), every matching entry of the map (its own and the false match), its first coins' records, and the change log's range since its last sync at awayFrom with the entries of its own indexes (index, spent time in seconds since 1970). Written by test/features/mod-dust-first-coins/vectors.test.ts.",
+ "era": 2,
+ "heights": [
+  {
+   "height": 2,
+   "map": "356fdedf80af673aafd63b8b",
+   "mapEntries": 3,
+   "mapEtag": "ea3c9c88d62bf43954b48a559ebf3ab61c645343e1ce2d938d8818582be74cc7",
+   "changes": "",
+   "changeEntries": 0,
+   "changesEtag": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "firstCoinsBefore": 0
+  },
+  {
+   "height": 3,
+   "map": "356fdedf80af673aafd63b8b80af673a28f79517",
+   "mapEntries": 5,
+   "mapEtag": "ac826557aa684ef1eee6adb40f6e80b7f44b6a497f3475f6619d259034431083",
+   "changes": "",
+   "changeEntries": 0,
+   "changesEtag": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "firstCoinsBefore": 3
+  },
+  {
+   "height": 4,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e",
+   "mapEntries": 6,
+   "mapEtag": "69ebb649f53da7bf027cd3b2fbe513443897af2a395d2f679cf86c69c43ac71f",
+   "changes": "",
+   "changeEntries": 0,
+   "changesEtag": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "firstCoinsBefore": 5
+  },
+  {
+   "height": 5,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d",
+   "mapEntries": 8,
+   "mapEtag": "d89f8210f053a43294dada182ddfc42d892c4fc6e4386c3305bfaa2f091ff5a3",
+   "changes": "",
+   "changeEntries": 0,
+   "changesEtag": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "firstCoinsBefore": 6
+  },
+  {
+   "height": 6,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d44658845",
+   "mapEntries": 9,
+   "mapEtag": "6d12003cdec9a1261d6c21531550fe29526e85cded7179f8d412d8d0d88fa740",
+   "changes": "00000000a475e830",
+   "changeEntries": 1,
+   "changesEtag": "a1d6de0ea8f5c5ca5f7c756c692cd3823445a8b2b7d13c31015cd98bd5bdcac2",
+   "firstCoinsBefore": 8
+  },
+  {
+   "height": 7,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d44658845",
+   "mapEntries": 9,
+   "mapEtag": "6d12003cdec9a1261d6c21531550fe29526e85cded7179f8d412d8d0d88fa740",
+   "changes": "00000000a475e830",
+   "changeEntries": 1,
+   "changesEtag": "a1d6de0ea8f5c5ca5f7c756c692cd3823445a8b2b7d13c31015cd98bd5bdcac2",
+   "firstCoinsBefore": 9
+  },
+  {
+   "height": 8,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d4465884580af673a6184c3e8",
+   "mapEntries": 11,
+   "mapEtag": "de955654e9573d9b72b4af63221caa1a381e98217e3d8c72b285b6a5c061735a",
+   "changes": "00000000a475e830",
+   "changeEntries": 1,
+   "changesEtag": "a1d6de0ea8f5c5ca5f7c756c692cd3823445a8b2b7d13c31015cd98bd5bdcac2",
+   "firstCoinsBefore": 9
+  },
+  {
+   "height": 9,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d4465884580af673a6184c3e830e76cdd17a64a9c4e19db01",
+   "mapEntries": 14,
+   "mapEtag": "84f82deed988e2b2c202030eed43ba1dff8bd7194aa748dc55f40574f13b8450",
+   "changes": "00000000a475e830",
+   "changeEntries": 1,
+   "changesEtag": "a1d6de0ea8f5c5ca5f7c756c692cd3823445a8b2b7d13c31015cd98bd5bdcac2",
+   "firstCoinsBefore": 11
+  },
+  {
+   "height": 10,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d4465884580af673a6184c3e830e76cdd17a64a9c4e19db0180af673a6a9bf51e",
+   "mapEntries": 16,
+   "mapEtag": "7f864065b2a142acd445a498ee202642561677de0aeffa5c83825d17f5771e50",
+   "changes": "00000000a475e830",
+   "changeEntries": 1,
+   "changesEtag": "a1d6de0ea8f5c5ca5f7c756c692cd3823445a8b2b7d13c31015cd98bd5bdcac2",
+   "firstCoinsBefore": 14
+  },
+  {
+   "height": 11,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d4465884580af673a6184c3e830e76cdd17a64a9c4e19db0180af673a6a9bf51e8c30bf3c",
+   "mapEntries": 17,
+   "mapEtag": "9b05e88178ab924f087d43dd223284d91af780a2aaa7252e66dfdb95c729d842",
+   "changes": "00000000a475e830",
+   "changeEntries": 1,
+   "changesEtag": "a1d6de0ea8f5c5ca5f7c756c692cd3823445a8b2b7d13c31015cd98bd5bdcac2",
+   "firstCoinsBefore": 16
+  },
+  {
+   "height": 12,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d4465884580af673a6184c3e830e76cdd17a64a9c4e19db0180af673a6a9bf51e8c30bf3c",
+   "mapEntries": 17,
+   "mapEtag": "9b05e88178ab924f087d43dd223284d91af780a2aaa7252e66dfdb95c729d842",
+   "changes": "00000000a475e830",
+   "changeEntries": 1,
+   "changesEtag": "a1d6de0ea8f5c5ca5f7c756c692cd3823445a8b2b7d13c31015cd98bd5bdcac2",
+   "firstCoinsBefore": 17
+  },
+  {
+   "height": 13,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d4465884580af673a6184c3e830e76cdd17a64a9c4e19db0180af673a6a9bf51e8c30bf3c",
+   "mapEntries": 17,
+   "mapEtag": "9b05e88178ab924f087d43dd223284d91af780a2aaa7252e66dfdb95c729d842",
+   "changes": "00000000a475e83001000000ce75e83002000000ce75e83006000000ce75e830",
+   "changeEntries": 4,
+   "changesEtag": "492d45e7fd81ea75949993fe9d68fa06b5ec0654170ef137b68d6224a09e899f",
+   "firstCoinsBefore": 17
+  },
+  {
+   "height": 14,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d4465884580af673a6184c3e830e76cdd17a64a9c4e19db0180af673a6a9bf51e8c30bf3c9c03b1ed",
+   "mapEntries": 18,
+   "mapEtag": "84be83bf7fce84288de806f21ac979510cb5f79e061017c1129217a346bb7857",
+   "changes": "00000000a475e83001000000ce75e83002000000ce75e83006000000ce75e8300e000000d475e83007000000d475e830",
+   "changeEntries": 6,
+   "changesEtag": "853f91d106ed7b2930d845e6f3360c42a1da61fb5e8cd70eefcb0ce47b4bb3aa",
+   "firstCoinsBefore": 17
+  },
+  {
+   "height": 15,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d4465884580af673a6184c3e830e76cdd17a64a9c4e19db0180af673a6a9bf51e8c30bf3c9c03b1ed",
+   "mapEntries": 18,
+   "mapEtag": "84be83bf7fce84288de806f21ac979510cb5f79e061017c1129217a346bb7857",
+   "changes": "00000000a475e83001000000ce75e83002000000ce75e83006000000ce75e8300e000000d475e83007000000d475e830",
+   "changeEntries": 6,
+   "changesEtag": "853f91d106ed7b2930d845e6f3360c42a1da61fb5e8cd70eefcb0ce47b4bb3aa",
+   "firstCoinsBefore": 18
+  },
+  {
+   "height": 16,
+   "map": "356fdedf80af673aafd63b8b80af673a28f795176a9bf51e30a95c360487a78d4465884580af673a6184c3e830e76cdd17a64a9c4e19db0180af673a6a9bf51e8c30bf3c9c03b1ed80af673a",
+   "mapEntries": 19,
+   "mapEtag": "6299f451e0fcb6d746a87a3a9db7fd2793faf8283269da2c83a075a252e1bae2",
+   "changes": "00000000a475e83001000000ce75e83002000000ce75e83006000000ce75e8300e000000d475e83007000000d475e83012000000e075e830",
+   "changeEntries": 7,
+   "changesEtag": "41b6a4626f16895a61d8f1bcff21950b0f3869c6ec9e1c15b83978ef67c95e73",
+   "firstCoinsBefore": 18
+  }
+ ],
+ "walletA": {
+  "key": "80af673a2cf2d3963e8a077a2c03ecf5826899740ad31eed80f70818e542b553",
+  "matches": [
+   1,
+   3,
+   9,
+   14,
+   18
+  ],
+  "own": [
+   1,
+   9,
+   14,
+   18
+  ],
+  "falseMatches": [
+   3
+  ],
+  "records": {
+   "1": "7efa0f2cd630c8e528d1f037473251ee603b361eb5e0f880038b248f5dbd40b80000000000000000000000008c75e830020000008122b7b43660ab03ce75e830",
+   "9": "cf3f2a2f3ca8bbbf517b4668227957f526612ed0b2d03e577a029edda6272711000000000000000000000000b075e83013000000e97e6176c4cfbd01ffffffff",
+   "14": "0b0b3cb4330ab520470bf23170d385a400fa1e680d7838d7db0068756b7eb44c000000000000000000000000bc75e8301d0000007df5cc2567bfe003d475e830",
+   "18": "e81b8558f1fc24fd8681fa4d94c59770aedae1ee6500d13cba9980cbe5c3b0aabe00001cadae2185cc1be502e075e83024000000b572cb8a52283a09e075e830"
+  },
+  "awayFrom": 12,
+  "changesHeld": 1,
+  "range": "01000000ce75e83002000000ce75e83006000000ce75e8300e000000d475e83007000000d475e83012000000e075e830",
+  "ownChanges": [
+   {
+    "index": 1,
+    "spentTime": "1767225678"
+   },
+   {
+    "index": 14,
+    "spentTime": "1767225684"
+   }
+  ]
+ }
+}

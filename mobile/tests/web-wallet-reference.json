@@ -1,0 +1,432 @@
+{
+ "input": {
+  "about": "Test secrets (fixed patterns: three mnemonics from fixed entropy, one of them as a person might type it, and three Zswap seeds), a coin, and a Night output with an unspent and a spent generation",
+  "secrets": [
+   "abandon amount liar amount expire adjust cage candy arch gather drum bullet absurd math era live bid rhythm alien crouch range attend journey unaware",
+   "zoo shy kingdom sibling snap trash business blame razor frog cherry code weasel doll truth horn grab verify staff myth casual old region school",
+   "absurd cage secret boss abuse mention good loop captain citizen approve foster",
+   "  ABANDON \t\n amount \t\n liar \t\n AMOUNT \t\n expire \t\n adjust \t\n CAGE \t\n candy \t\n arch \t\n GATHER \t\n drum \t\n bullet \t\n ABSURD \t\n math \t\n era \t\n LIVE \t\n bid \t\n rhythm \t\n ALIEN \t\n crouch \t\n range \t\n ATTEND \t\n journey \t\n unaware\n",
+   "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "0xFFF8F1EAE3DCD5CEC7C0B9B2ABA49D968F88817A736C655E575049423B342D26",
+   "0101010101010101010101010101010101010101010101010101010101010101"
+  ],
+  "networks": [
+   "preprod",
+   "preview",
+   "mainnet",
+   "undeployed"
+  ],
+  "coin": {
+   "nonce": "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e",
+   "type": "0000000000000000000000000000000000000000000000000000000000000000",
+   "value": "1000000"
+  },
+  "night": {
+   "initialNonce": "02070c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93989d",
+   "initialValue": "0",
+   "value": "2025000000",
+   "ctime": 1790000000,
+   "now": 1790090000,
+   "mtIndex": 7,
+   "newIndex": 9,
+   "fee": "123456789",
+   "dtimes": [
+    null,
+    1790050000
+   ],
+   "parameters": {
+    "nightDustRatio": 5000000000,
+    "generationDecayRate": 8267,
+    "dustGracePeriodSeconds": 10800
+   }
+  }
+ },
+ "view": {
+  "wallets": [
+   {
+    "coinPublicKey": "48b8db6d4a3516b415cd97e3b0f935501b7f0d5d182ef8e5afd3cd47b07f30a1",
+    "encryptionPublicKey": "18c20e66fa91b37c57db634bf82da20e8ff0c52f3c2c3158dbbe502366bc0f9c",
+    "dustPublicKey": "c06fd7ad2700b1b0544f6e4fdede9301acc9fd4e1921cdcad68052ffe60df36b",
+    "unshieldedAddress": "756702a2cdb9f176a71cac97d364ec286607a55dd3bbc30e498e74991193b82c",
+    "walletId": "f464699622d00a2a87e9e46f",
+    "addresses": {
+     "preprod": {
+      "shielded": "mn_shield-addr_preprod1fzudkm22x5ttg9wdjl3mp7f42qdh7r2arqh03ed060x50vrlxzs33sswvmafrvmu2ldkxjlc9k3qarlsc5hnctp3trdmu5prv67ql8q82ue3n",
+      "unshielded": "mn_addr_preprod1w4ns9gkdh8chdfcu4jtaxe8v9pnq0f2a6wauxrjf3e6fjyvnhqkqgmvxa5",
+      "dust": "mn_dust_preprod1w0qxl4adyuqtrvz5fahylhk7jvq6ej0afcvjrnw266q99llxphekkple47v"
+     },
+     "preview": {
+      "shielded": "mn_shield-addr_preview1fzudkm22x5ttg9wdjl3mp7f42qdh7r2arqh03ed060x50vrlxzs33sswvmafrvmu2ldkxjlc9k3qarlsc5hnctp3trdmu5prv67ql8qc853up",
+      "unshielded": "mn_addr_preview1w4ns9gkdh8chdfcu4jtaxe8v9pnq0f2a6wauxrjf3e6fjyvnhqkqg6jkwf",
+      "dust": "mn_dust_preview1w0qxl4adyuqtrvz5fahylhk7jvq6ej0afcvjrnw266q99llxphekkqpfxrv"
+     },
+     "mainnet": {
+      "shielded": "mn_shield-addr1fzudkm22x5ttg9wdjl3mp7f42qdh7r2arqh03ed060x50vrlxzs33sswvmafrvmu2ldkxjlc9k3qarlsc5hnctp3trdmu5prv67ql8q2yrtct",
+      "unshielded": "mn_addr1w4ns9gkdh8chdfcu4jtaxe8v9pnq0f2a6wauxrjf3e6fjyvnhqkqn0c57r",
+      "dust": "mn_dust1w0qxl4adyuqtrvz5fahylhk7jvq6ej0afcvjrnw266q99llxphekk43daa2"
+     },
+     "undeployed": {
+      "shielded": "mn_shield-addr_undeployed1fzudkm22x5ttg9wdjl3mp7f42qdh7r2arqh03ed060x50vrlxzs33sswvmafrvmu2ldkxjlc9k3qarlsc5hnctp3trdmu5prv67ql8q7w0qdm",
+      "unshielded": "mn_addr_undeployed1w4ns9gkdh8chdfcu4jtaxe8v9pnq0f2a6wauxrjf3e6fjyvnhqkqjqkcv9",
+      "dust": "mn_dust_undeployed1w0qxl4adyuqtrvz5fahylhk7jvq6ej0afcvjrnw266q99llxphekkh8kakv"
+     }
+    },
+    "coinCommitment": "c88c3b72fbdcb90afb97b285c0f30bbdc81468d6d00c0172c3920feb34c21de7",
+    "coinNullifier": "53ae328a9aef5e533e0927d646b2875f4439976331782836c5957628a57bf98e",
+    "dust": {
+     "firstNonce": "7b6f33cd077b37ce7088cb2e01260b0a430a3f7e673da4339bb32054144d7673",
+     "firstCommitment": "c370d2b8a0fb89f95c0cce14134f56965cf2bc5276d812a3710878e8cb45fa35",
+     "firstNullifier": "84443dad933c433ac43f675a7673883e153b860b0b157942695fbe890c7a5e2a",
+     "generations": [
+      {
+       "dtime": null,
+       "generationValue": "ca314b623152491d6e037b55be10e793c76a5cd45b7270e038e9c37e51622e00",
+       "updatedValue": "1506660750000000000",
+       "perSecond": "16740675000000",
+       "successor": {
+        "initialValue": "1506660749876543211",
+        "owner": "c06fd7ad2700b1b0544f6e4fdede9301acc9fd4e1921cdcad68052ffe60df36b",
+        "nonce": "8d87c71d608364f7da2e56cc68a27049eb24eb3f46d12a2a22566654999b5602",
+        "seq": 1,
+        "ctime": 1790090000,
+        "backingNight": "02070c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93989d",
+        "mtIndex": 9
+       },
+       "successorCommitment": "8979e8ac8b17a55dcc9c8e92cfc0d25360bb4dc541ddeedd035dd26e4e751f42",
+       "successorNullifier": "180f978393355cd44b9b623689d924ed68df4da43f0e20b533a70b6313b91d4f"
+      },
+      {
+       "dtime": 1790050000,
+       "generationValue": "125f051e9d7ead065b0d8d59482973f23a2fdc41a422f6511c3cfc56e1a2f600",
+       "updatedValue": "167406750000000000",
+       "perSecond": "0",
+       "successor": {
+        "initialValue": "167406749876543211",
+        "owner": "c06fd7ad2700b1b0544f6e4fdede9301acc9fd4e1921cdcad68052ffe60df36b",
+        "nonce": "8d87c71d608364f7da2e56cc68a27049eb24eb3f46d12a2a22566654999b5602",
+        "seq": 1,
+        "ctime": 1790090000,
+        "backingNight": "02070c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93989d",
+        "mtIndex": 9
+       },
+       "successorCommitment": "0aaaadec523ec202b9cc45277d759c0325d7d1e00ce8c9977d0b6c71d0e65132",
+       "successorNullifier": "11eb1c1caa47968160fcd7ee0de2e38d11d5365da3a582b1b0198088755ec100"
+      }
+     ]
+    }
+   },
+   {
+    "coinPublicKey": "686eb069ba88591ed33ab3cd97403cb78d618a5af8ba52c93ac4d428726b870f",
+    "encryptionPublicKey": "92d9c04a41250dc34beb959e0fdfff9359df8e10e9f758513f12831d8d460887",
+    "dustPublicKey": "881cd83e95b4bde88fc02b14b6012ef6b6f9c529e5aa53041c6543665e2a5437",
+    "unshieldedAddress": "3677d35d1c9d89c85dfcf8f89f8a3ca296c3a331782d022061355b4a2b0ebe68",
+    "walletId": "c2025786e611ee9f347374fe",
+    "addresses": {
+     "preprod": {
+      "shielded": "mn_shield-addr_preprod1dphtq6d63pv3a5e6k0xewspuk7xkrzj6lza99jf6cn2zsuntsu8e9kwqffqj2rwrf04et8s0mllexkwl3cgwna6c2yl39qca34rq3pcddzvq0",
+      "unshielded": "mn_addr_preprod1xemaxhgunkyush0ulruflz3u52tv8ge30qksygrpx4d552cwhe5q00dkr8",
+      "dust": "mn_dust_preprod1wwypekp7jk6tm6y0cq43fdsp9mmtd7w998j655cyr3j5xej79f2rw7y2vyu"
+     },
+     "preview": {
+      "shielded": "mn_shield-addr_preview1dphtq6d63pv3a5e6k0xewspuk7xkrzj6lza99jf6cn2zsuntsu8e9kwqffqj2rwrf04et8s0mllexkwl3cgwna6c2yl39qca34rq3pcjq2yda",
+      "unshielded": "mn_addr_preview1xemaxhgunkyush0ulruflz3u52tv8ge30qksygrpx4d552cwhe5q0wnxs6",
+      "dust": "mn_dust_preview1wwypekp7jk6tm6y0cq43fdsp9mmtd7w998j655cyr3j5xej79f2rwl66leu"
+     },
+     "mainnet": {
+      "shielded": "mn_shield-addr1dphtq6d63pv3a5e6k0xewspuk7xkrzj6lza99jf6cn2zsuntsu8e9kwqffqj2rwrf04et8s0mllexkwl3cgwna6c2yl39qca34rq3pcqra7fh",
+      "unshielded": "mn_addr1xemaxhgunkyush0ulruflz3u52tv8ge30qksygrpx4d552cwhe5q5meyqs",
+      "dust": "mn_dust1wwypekp7jk6tm6y0cq43fdsp9mmtd7w998j655cyr3j5xej79f2rw227y86"
+     },
+     "undeployed": {
+      "shielded": "mn_shield-addr_undeployed1dphtq6d63pv3a5e6k0xewspuk7xkrzj6lza99jf6cn2zsuntsu8e9kwqffqj2rwrf04et8s0mllexkwl3cgwna6c2yl39qca34rq3pc5f34u8",
+      "unshielded": "mn_addr_undeployed1xemaxhgunkyush0ulruflz3u52tv8ge30qksygrpx4d552cwhe5q45hgjk",
+      "dust": "mn_dust_undeployed1wwypekp7jk6tm6y0cq43fdsp9mmtd7w998j655cyr3j5xej79f2rwgu9yvu"
+     }
+    },
+    "coinCommitment": "dd194f2db69b0f6407fff0eb625be1f620c3c1cd1f5a02b7a72c34da87ab2815",
+    "coinNullifier": "4bf605582891ca87962df5c22f3051b82c03fb931869fcda5aee3d4e50a0e611",
+    "dust": {
+     "firstNonce": "eff670deb21bca4fb9322eaac30dfb6c540056a17ab6a45153e2b972ec900d72",
+     "firstCommitment": "7b2147896a88a37a0d87ca00e83b51d398f8e13d5f0c2a5cc88c39d2295a7f0c",
+     "firstNullifier": "1b30e5c992b21c7a3bb0c1ac0b585927bf8ff4a9773b710c2335588ad0e3f817",
+     "generations": [
+      {
+       "dtime": null,
+       "generationValue": "522c416028285f7796030e433ea41fcd0f7fd5b79a7d0e374793401ec06c7500",
+       "updatedValue": "1506660750000000000",
+       "perSecond": "16740675000000",
+       "successor": {
+        "initialValue": "1506660749876543211",
+        "owner": "881cd83e95b4bde88fc02b14b6012ef6b6f9c529e5aa53041c6543665e2a5437",
+        "nonce": "257d46ae1187ca63a135396826fced2950e411ef3785900073671426af92ab2b",
+        "seq": 1,
+        "ctime": 1790090000,
+        "backingNight": "02070c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93989d",
+        "mtIndex": 9
+       },
+       "successorCommitment": "103bc80f0349924fdcec1f5d0f2e783419a815c20f426a96f5ccbd8ee10e150d",
+       "successorNullifier": "902dc4633ee0f9e9b8962f979209fb6ab9dbef7145e1cc4bfa5e2737aa166049"
+      },
+      {
+       "dtime": 1790050000,
+       "generationValue": "60ac3722b5fb92ecf2693770e194ce2da9627a16d0aa0e5d93f3c08324ab7100",
+       "updatedValue": "167406750000000000",
+       "perSecond": "0",
+       "successor": {
+        "initialValue": "167406749876543211",
+        "owner": "881cd83e95b4bde88fc02b14b6012ef6b6f9c529e5aa53041c6543665e2a5437",
+        "nonce": "257d46ae1187ca63a135396826fced2950e411ef3785900073671426af92ab2b",
+        "seq": 1,
+        "ctime": 1790090000,
+        "backingNight": "02070c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93989d",
+        "mtIndex": 9
+       },
+       "successorCommitment": "aa587272304e06e727bb4de37edc3bc4bad8ca125a8d883c84cfe6728c1e9801",
+       "successorNullifier": "525f27fa0e76ef0d76ab854eafb0ade0a9a48d80ef99fd4e7ac9bfec43b76450"
+      }
+     ]
+    }
+   },
+   {
+    "coinPublicKey": "4d0abe25f78b3f251e0d8207aaf0568437ef4023101a845877bc93f19f0a5aae",
+    "encryptionPublicKey": "3b2017b37966d0d88e8cad16159b92bb588819ec9aacdb146ea4b83d85524abd",
+    "dustPublicKey": "9a8ad5f92f4541fed0dece7be66baba54cd148e25f73aa1456b6c3da4ae77c5b",
+    "unshieldedAddress": "465d74c5db904df20f656324190af80205b931787da68a988657bbf7a936bd10",
+    "walletId": "871e2ec9e87358901652888b",
+    "addresses": {
+     "preprod": {
+      "shielded": "mn_shield-addr_preprod1f59tuf0h3vlj28sdsgr64uzkssm77sprzqdggkrhhjflr8c2t2hrkgqhkdukd5xc36x269s4nwftkkygr8kf4txmz3h2fwpas4fy40g7xj9me",
+      "unshielded": "mn_addr_preprod1gewhf3wmjpxlyrm9vvjpjzhcqgzmjvtc0kng4xyx27al02fkh5gqfwz2ez",
+      "dust": "mn_dust_preprod1wwdg440e9az5rlksmm88hent4wj5e52guf0h82s526mv8kj2ua79kcdedhk"
+     },
+     "preview": {
+      "shielded": "mn_shield-addr_preview1f59tuf0h3vlj28sdsgr64uzkssm77sprzqdggkrhhjflr8c2t2hrkgqhkdukd5xc36x269s4nwftkkygr8kf4txmz3h2fwpas4fy40gpt6dkt",
+      "unshielded": "mn_addr_preview1gewhf3wmjpxlyrm9vvjpjzhcqgzmjvtc0kng4xyx27al02fkh5gqf0u62l",
+      "dust": "mn_dust_preview1wwdg440e9az5rlksmm88hent4wj5e52guf0h82s526mv8kj2ua79kenf72k"
+     },
+     "mainnet": {
+      "shielded": "mn_shield-addr1f59tuf0h3vlj28sdsgr64uzkssm77sprzqdggkrhhjflr8c2t2hrkgqhkdukd5xc36x269s4nwftkkygr8kf4txmz3h2fwpas4fy40gngdhjp",
+      "unshielded": "mn_addr1gewhf3wmjpxlyrm9vvjpjzhcqgzmjvtc0kng4xyx27al02fkh5gqj6kc64",
+      "dust": "mn_dust1wwdg440e9az5rlksmm88hent4wj5e52guf0h82s526mv8kj2ua79kvrd95s"
+     },
+     "undeployed": {
+      "shielded": "mn_shield-addr_undeployed1f59tuf0h3vlj28sdsgr64uzkssm77sprzqdggkrhhjflr8c2t2hrkgqhkdukd5xc36x269s4nwftkkygr8kf4txmz3h2fwpas4fy40g8zpu83",
+      "unshielded": "mn_addr_undeployed1gewhf3wmjpxlyrm9vvjpjzhcqgzmjvtc0kng4xyx27al02fkh5gqn4c5gn",
+      "dust": "mn_dust_undeployed1wwdg440e9az5rlksmm88hent4wj5e52guf0h82s526mv8kj2ua79kw4k9lk"
+     }
+    },
+    "coinCommitment": "3638498dca453d7df865264cac5ed864487566730b754829f0730e7cce40128d",
+    "coinNullifier": "8b85985dec1d09e248c07b810254913ffb1336f907e0e11213f5fea41965b1ec",
+    "dust": {
+     "firstNonce": "ce7159c263742d032895b92a057e101b06872406e5eb16fcdc25e812405d0b60",
+     "firstCommitment": "aba37097eb1f43b0366b9017aa864e8f53c53c2d9156a929c221c0f11467e83c",
+     "firstNullifier": "a10ae669c52ca459cc7f9dd150ad6ad074b5087804c86136e3e22bccd86fa371",
+     "generations": [
+      {
+       "dtime": null,
+       "generationValue": "c55ce05ce837783edfdaa2262dc6d2438c2216d04098785d14274480f1374800",
+       "updatedValue": "1506660750000000000",
+       "perSecond": "16740675000000",
+       "successor": {
+        "initialValue": "1506660749876543211",
+        "owner": "9a8ad5f92f4541fed0dece7be66baba54cd148e25f73aa1456b6c3da4ae77c5b",
+        "nonce": "2b85f758c24ec2fbbb856203bb5fdf8a198710cd5aa570c318ea3728aeb1ff15",
+        "seq": 1,
+        "ctime": 1790090000,
+        "backingNight": "02070c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93989d",
+        "mtIndex": 9
+       },
+       "successorCommitment": "5deb6ca48d8665b947c3973dad2d925f261d7f19609d5ee19afdae3aa41b3864",
+       "successorNullifier": "b3ce6195a9b58067e2c687cdb2b12a6589ed585925f7820719ef919f19c5cc13"
+      },
+      {
+       "dtime": 1790050000,
+       "generationValue": "7ee1179579d47fcb8a0be600e4b5dc22a1ede68905e7df31144286cde7102200",
+       "updatedValue": "167406750000000000",
+       "perSecond": "0",
+       "successor": {
+        "initialValue": "167406749876543211",
+        "owner": "9a8ad5f92f4541fed0dece7be66baba54cd148e25f73aa1456b6c3da4ae77c5b",
+        "nonce": "2b85f758c24ec2fbbb856203bb5fdf8a198710cd5aa570c318ea3728aeb1ff15",
+        "seq": 1,
+        "ctime": 1790090000,
+        "backingNight": "02070c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93989d",
+        "mtIndex": 9
+       },
+       "successorCommitment": "ed5648fb651c9a0d1f6509d76f8e499fd502971643858f9890206ca73b21aa65",
+       "successorNullifier": "3873ee2623ed0d134216ae55062ae111402ff8202db2b251e928ad31b1748b01"
+      }
+     ]
+    }
+   },
+   {
+    "coinPublicKey": "48b8db6d4a3516b415cd97e3b0f935501b7f0d5d182ef8e5afd3cd47b07f30a1",
+    "encryptionPublicKey": "18c20e66fa91b37c57db634bf82da20e8ff0c52f3c2c3158dbbe502366bc0f9c",
+    "dustPublicKey": "c06fd7ad2700b1b0544f6e4fdede9301acc9fd4e1921cdcad68052ffe60df36b",
+    "unshieldedAddress": "756702a2cdb9f176a71cac97d364ec286607a55dd3bbc30e498e74991193b82c",
+    "walletId": "f464699622d00a2a87e9e46f",
+    "addresses": {
+     "preprod": {
+      "shielded": "mn_shield-addr_preprod1fzudkm22x5ttg9wdjl3mp7f42qdh7r2arqh03ed060x50vrlxzs33sswvmafrvmu2ldkxjlc9k3qarlsc5hnctp3trdmu5prv67ql8q82ue3n",
+      "unshielded": "mn_addr_preprod1w4ns9gkdh8chdfcu4jtaxe8v9pnq0f2a6wauxrjf3e6fjyvnhqkqgmvxa5",
+      "dust": "mn_dust_preprod1w0qxl4adyuqtrvz5fahylhk7jvq6ej0afcvjrnw266q99llxphekkple47v"
+     },
+     "preview": {
+      "shielded": "mn_shield-addr_preview1fzudkm22x5ttg9wdjl3mp7f42qdh7r2arqh03ed060x50vrlxzs33sswvmafrvmu2ldkxjlc9k3qarlsc5hnctp3trdmu5prv67ql8qc853up",
+      "unshielded": "mn_addr_preview1w4ns9gkdh8chdfcu4jtaxe8v9pnq0f2a6wauxrjf3e6fjyvnhqkqg6jkwf",
+      "dust": "mn_dust_preview1w0qxl4adyuqtrvz5fahylhk7jvq6ej0afcvjrnw266q99llxphekkqpfxrv"
+     },
+     "mainnet": {
+      "shielded": "mn_shield-addr1fzudkm22x5ttg9wdjl3mp7f42qdh7r2arqh03ed060x50vrlxzs33sswvmafrvmu2ldkxjlc9k3qarlsc5hnctp3trdmu5prv67ql8q2yrtct",
+      "unshielded": "mn_addr1w4ns9gkdh8chdfcu4jtaxe8v9pnq0f2a6wauxrjf3e6fjyvnhqkqn0c57r",
+      "dust": "mn_dust1w0qxl4adyuqtrvz5fahylhk7jvq6ej0afcvjrnw266q99llxphekk43daa2"
+     },
+     "undeployed": {
+      "shielded": "mn_shield-addr_undeployed1fzudkm22x5ttg9wdjl3mp7f42qdh7r2arqh03ed060x50vrlxzs33sswvmafrvmu2ldkxjlc9k3qarlsc5hnctp3trdmu5prv67ql8q7w0qdm",
+      "unshielded": "mn_addr_undeployed1w4ns9gkdh8chdfcu4jtaxe8v9pnq0f2a6wauxrjf3e6fjyvnhqkqjqkcv9",
+      "dust": "mn_dust_undeployed1w0qxl4adyuqtrvz5fahylhk7jvq6ej0afcvjrnw266q99llxphekkh8kakv"
+     }
+    },
+    "coinCommitment": "c88c3b72fbdcb90afb97b285c0f30bbdc81468d6d00c0172c3920feb34c21de7",
+    "coinNullifier": "53ae328a9aef5e533e0927d646b2875f4439976331782836c5957628a57bf98e",
+    "dust": {
+     "firstNonce": "7b6f33cd077b37ce7088cb2e01260b0a430a3f7e673da4339bb32054144d7673",
+     "firstCommitment": "c370d2b8a0fb89f95c0cce14134f56965cf2bc5276d812a3710878e8cb45fa35",
+     "firstNullifier": "84443dad933c433ac43f675a7673883e153b860b0b157942695fbe890c7a5e2a",
+     "generations": [
+      {
+       "dtime": null,
+       "generationValue": "ca314b623152491d6e037b55be10e793c76a5cd45b7270e038e9c37e51622e00",
+       "updatedValue": "1506660750000000000",
+       "perSecond": "16740675000000",
+       "successor": {
+        "initialValue": "1506660749876543211",
+        "owner": "c06fd7ad2700b1b0544f6e4fdede9301acc9fd4e1921cdcad68052ffe60df36b",
+        "nonce": "8d87c71d608364f7da2e56cc68a27049eb24eb3f46d12a2a22566654999b5602",
+        "seq": 1,
+        "ctime": 1790090000,
+        "backingNight": "02070c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93989d",
+        "mtIndex": 9
+       },
+       "successorCommitment": "8979e8ac8b17a55dcc9c8e92cfc0d25360bb4dc541ddeedd035dd26e4e751f42",
+       "successorNullifier": "180f978393355cd44b9b623689d924ed68df4da43f0e20b533a70b6313b91d4f"
+      },
+      {
+       "dtime": 1790050000,
+       "generationValue": "125f051e9d7ead065b0d8d59482973f23a2fdc41a422f6511c3cfc56e1a2f600",
+       "updatedValue": "167406750000000000",
+       "perSecond": "0",
+       "successor": {
+        "initialValue": "167406749876543211",
+        "owner": "c06fd7ad2700b1b0544f6e4fdede9301acc9fd4e1921cdcad68052ffe60df36b",
+        "nonce": "8d87c71d608364f7da2e56cc68a27049eb24eb3f46d12a2a22566654999b5602",
+        "seq": 1,
+        "ctime": 1790090000,
+        "backingNight": "02070c11161b20252a2f34393e43484d52575c61666b70757a7f84898e93989d",
+        "mtIndex": 9
+       },
+       "successorCommitment": "0aaaadec523ec202b9cc45277d759c0325d7d1e00ce8c9977d0b6c71d0e65132",
+       "successorNullifier": "11eb1c1caa47968160fcd7ee0de2e38d11d5365da3a582b1b0198088755ec100"
+      }
+     ]
+    }
+   },
+   {
+    "coinPublicKey": "11d984c5077daec8e3c0a1d7b62a8ff9fd53d06de9b698a7ad8f02f75468b258",
+    "encryptionPublicKey": "3f313e4571b3caecf5ab67e14b9304c5a3b2fff1c43756a9f1ee410e8a05214b",
+    "dustPublicKey": null,
+    "unshieldedAddress": null,
+    "walletId": "6645fb21889a8f7aa0fe2c15",
+    "addresses": {
+     "preprod": {
+      "shielded": "mn_shield-addr_preprod1z8vcf3g80khv3c7q58tmv250l87485rdaxmf3fad3up0w4rgkfvr7vf7g4cm8jhv7k4k0c2tjvzvtgajllcugd6k48c7usgw3gzjzjc00s45e",
+      "unshielded": null,
+      "dust": null
+     },
+     "preview": {
+      "shielded": "mn_shield-addr_preview1z8vcf3g80khv3c7q58tmv250l87485rdaxmf3fad3up0w4rgkfvr7vf7g4cm8jhv7k4k0c2tjvzvtgajllcugd6k48c7usgw3gzjzjcszcaet",
+      "unshielded": null,
+      "dust": null
+     },
+     "mainnet": {
+      "shielded": "mn_shield-addr1z8vcf3g80khv3c7q58tmv250l87485rdaxmf3fad3up0w4rgkfvr7vf7g4cm8jhv7k4k0c2tjvzvtgajllcugd6k48c7usgw3gzjzjczp08ap",
+      "unshielded": null,
+      "dust": null
+     },
+     "undeployed": {
+      "shielded": "mn_shield-addr_undeployed1z8vcf3g80khv3c7q58tmv250l87485rdaxmf3fad3up0w4rgkfvr7vf7g4cm8jhv7k4k0c2tjvzvtgajllcugd6k48c7usgw3gzjzjcktrvg3",
+      "unshielded": null,
+      "dust": null
+     }
+    },
+    "coinCommitment": "ce6963a24b2d7f126a9f92a705421b941d2b17bb24b7a879b654119c198255cd",
+    "coinNullifier": "70e3fe9b6b9136b1a1e0199639ebcf52ce83f18e422d5fa925a83812967fd1c8",
+    "dust": null
+   },
+   {
+    "coinPublicKey": "af1fa2df02744440b38854244783417e5f05467a48f2e178efe854fd8dac02c1",
+    "encryptionPublicKey": "e1d48b08992a0cb5ff9d3477e24844a78df561bd0ee5c862f3672653b472904d",
+    "dustPublicKey": null,
+    "unshieldedAddress": null,
+    "walletId": "18e3bd2de33624ffff195c18",
+    "addresses": {
+     "preprod": {
+      "shielded": "mn_shield-addr_preprod14u069hczw3zypvug2sjy0q6p0e0s23n6frewz780ap20mrdvqtq7r4ytpzvj5r94l7wngalzfpz20r04vx7saewgvtekwfjnk3efqng6q28c2",
+      "unshielded": null,
+      "dust": null
+     },
+     "preview": {
+      "shielded": "mn_shield-addr_preview14u069hczw3zypvug2sjy0q6p0e0s23n6frewz780ap20mrdvqtq7r4ytpzvj5r94l7wngalzfpz20r04vx7saewgvtekwfjnk3efqng9dz04c",
+      "unshielded": null,
+      "dust": null
+     },
+     "mainnet": {
+      "shielded": "mn_shield-addr14u069hczw3zypvug2sjy0q6p0e0s23n6frewz780ap20mrdvqtq7r4ytpzvj5r94l7wngalzfpz20r04vx7saewgvtekwfjnk3efqnghw443j",
+      "unshielded": null,
+      "dust": null
+     },
+     "undeployed": {
+      "shielded": "mn_shield-addr_undeployed14u069hczw3zypvug2sjy0q6p0e0s23n6frewz780ap20mrdvqtq7r4ytpzvj5r94l7wngalzfpz20r04vx7saewgvtekwfjnk3efqngrye7yz",
+      "unshielded": null,
+      "dust": null
+     }
+    },
+    "coinCommitment": "3d4cd7778120d512316acab4b1e7042cda8546c3026910783041fbedfa5d658c",
+    "coinNullifier": "73d0e92f7d61815df81e0b5fefcf5f2191bdc5466cac28a5d9b8e223f39adb9a",
+    "dust": null
+   },
+   {
+    "coinPublicKey": "094a912589509407d05de805bf9ffdc612d3f2e2d956a965c642083d5172ab43",
+    "encryptionPublicKey": "54612cf65f5b75e6f033d97e5bfcfc2ed1b5cb66b91a783540fe5f48b5a5e7e9",
+    "dustPublicKey": null,
+    "unshieldedAddress": null,
+    "walletId": "8986a5d2949d5ac401137fb5",
+    "addresses": {
+     "preprod": {
+      "shielded": "mn_shield-addr_preprod1p99fzfvf2z2q05zaaqzml8laccfd8uhzm9t2jewxggyr65tj4dp4gcfv7e04ka0x7qeajljmln7za5d4edntjxncx4q0uh6gkkj706gu9uc5n",
+      "unshielded": null,
+      "dust": null
+     },
+     "preview": {
+      "shielded": "mn_shield-addr_preview1p99fzfvf2z2q05zaaqzml8laccfd8uhzm9t2jewxggyr65tj4dp4gcfv7e04ka0x7qeajljmln7za5d4edntjxncx4q0uh6gkkj706grg5sep",
+      "unshielded": null,
+      "dust": null
+     },
+     "mainnet": {
+      "shielded": "mn_shield-addr1p99fzfvf2z2q05zaaqzml8laccfd8uhzm9t2jewxggyr65tj4dp4gcfv7e04ka0x7qeajljmln7za5d4edntjxncx4q0uh6gkkj706g3tr2at",
+      "unshielded": null,
+      "dust": null
+     },
+     "undeployed": {
+      "shielded": "mn_shield-addr_undeployed1p99fzfvf2z2q05zaaqzml8laccfd8uhzm9t2jewxggyr65tj4dp4gcfv7e04ka0x7qeajljmln7za5d4edntjxncx4q0uh6gkkj706g9p0pgm",
+      "unshielded": null,
+      "dust": null
+     }
+    },
+    "coinCommitment": "1e5eda08edf8b263499abb36af4ce85297c7ade0a4a4e1e653b37d82e87ac1ac",
+    "coinNullifier": "76380b3a06fb28b7d85052b8ea81f131628f282f6ef93da3f3c4a08dc08d4bbc",
+    "dust": null
+   }
+  ]
+ }
+}

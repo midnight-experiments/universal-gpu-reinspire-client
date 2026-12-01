@@ -12,6 +12,13 @@ crates, its test vectors and three of its documents (client/, wasm/, patches/, t
 scan kernel and the WebGPU scan of its earlier private shielded sync example (scan/). ORIGIN.md says which commit
 each comes from and what was changed.
 
+This repository includes test vectors of UmbraDB's private sync (mobile/tests/vectors/, from commit a7bcd41e of
+midnightntwrk/umbradb), licensed under the Apache License, Version 2.0; ORIGIN.md lists them.
+
+The iOS library (mobile/) links the Midnight ledger's crates (midnight-ledger-v9, midnight-zswap and the crates they
+and the scan kernel take; Apache License, Version 2.0) and the crates.io packages mobile/Cargo.lock lists, each under
+the licence its own manifest names.
+
 This repository includes source code from IPIR+SP (https://github.com/valargroup/ipir-sp, commit
 791b5287a26e4fe021f6f1a8fe70b7ab23849787): the crates inspiring, reinspiring, ipir-native-client, ipir-sp and
 simplepir-kernel, Copyright 2026 inspiring contributors, licensed under the MIT License or the Apache License,

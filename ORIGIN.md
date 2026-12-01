@@ -42,6 +42,20 @@ From `examples/private-shielded-sync/` on the branch `poc-dust-sync` of `midnigh
 `test/private-sync/vectors/commitments-file/`): a commitments file of 15 entries, a wallet's secret and the entries
 that are its.
 
+## The iOS library's test vectors: UmbraDB, commit `a7bcd41e`
+
+From `test/private-sync/vectors/` of `midnightntwrk/umbradb` at `a7bcd41e01bb09620d0d320d8707024945befea7` (Apache-2.0),
+copied unchanged by `scripts/vendor-umbradb-vectors.sh`, which reads them from the commit itself and writes the commit
+into `mobile/tests/vectors/COMMIT`.
+
+| Here | There | Changed |
+|---|---|---|
+| `mobile/tests/vectors/<folder>/*.json` | `test/private-sync/vectors/<folder>/*.json`, for the folders `commitments-file`, `read-record`, `first-coins`, `poseidon`, `output-ciphertext`, `merkle-path`, `shielded-path`, `dust-commitment-path`, `dust-generation-path` | No |
+
+`mobile/tests/web-wallet-reference.json` is not copied: it holds test secrets (fixed patterns) and the values the web
+wallet (`umbra-web-client` at `912f19c`: `keysFromSecret`, `addressesOf` and `@midnightntwrk/ledger-v9` 1.0.1) gives
+for them, written in Node by the cross-check of the iOS wallet's plan.
+
 ## Upstream
 
 `vendor/ORIGIN.md` gives the upstream repository (`valargroup/ipir-sp` at `791b528`), each crate's licence and how

@@ -1,0 +1,24 @@
+{
+  "about": "What a wallet holding generation-paths of height 4 reads at height 6 (changesSince): the file's byte ranges, with If-Match the new etag, and the masks of the column blocks whose changed passed 4.",
+  "copy": 4,
+  "now": 6,
+  "file": {
+    "kind": "entries",
+    "entries": [
+      [
+        0,
+        2
+      ]
+    ],
+    "bytes": [
+      [
+        0,
+        64
+      ]
+    ],
+    "ifMatch": "8575298152cbf2effeccb24c46c4288bac7c484efa3faa23e853680c823b878b"
+  },
+  "masks": [
+    "6/masks/generation-paths/0/0"
+  ]
+}
