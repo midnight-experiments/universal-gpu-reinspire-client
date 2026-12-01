@@ -1,0 +1,12 @@
+{
+  "name": "ps-client-mobile-node-checks",
+  "private": true,
+  "type": "module",
+  "description": "The iOS library's checks against the ledger package and the web wallet, in Node: the prover's ledger package at its exact version.",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@midnightntwrk/ledger-v9": "1.0.2"
+  }
+}

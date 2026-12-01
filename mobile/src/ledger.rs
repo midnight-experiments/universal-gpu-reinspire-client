@@ -1,5 +1,6 @@
-//! The ledger's functions the sync needs, from `midnight-ledger-v9` 1.0.1 (the release the web wallet's package
-//! `@midnightntwrk/ledger-v9` 1.0.1 is built from), as the web wallet calls them through that package:
+//! The ledger's functions the sync needs, from `midnight-ledger-v9` 1.0.2 (the release the prover's package
+//! `@midnightntwrk/ledger-v9` 1.0.2 is built from; the web wallet's 1.0.1 differs only in contract-call partitioning),
+//! as the web wallet calls them through its package:
 //!
 //! - shielded: `coinCommitment(coin, coinPublicKey)` (the scan kernel's `commitment`) and `coinNullifier(coin, keys)`;
 //! - Dust: `dustFirstNonce`, `dustCommitment`, `dustNullifier`, `successorDustUtxo` and `updatedValue`, the Dust

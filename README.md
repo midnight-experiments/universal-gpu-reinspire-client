@@ -7,7 +7,7 @@ The wallet's side of UmbraDB's private sync, written once in Rust and built for 
 - **The scan**: the test of every entry of the public commitments file against the wallet's key, on the CPU (the
   ledger's own Rust as WebAssembly) and on the GPU (WebGPU). See [`scan/`](scan/README.md).
 - **For iOS, one static library** ([`mobile/`](mobile/)) with the IPIR+SP client, the wallet's keys, the scan built
-  natively and the ledger's functions the sync needs (`midnight-ledger-v9` 1.0.1), so that the iOS wallet's own logic
+  natively and the ledger's functions the sync needs (`midnight-ledger-v9` 1.0.2), so that the iOS wallet's own logic
   can be Swift.
 
 | Platform | Shell | Output (`dist/`) | Consumer |
@@ -92,8 +92,9 @@ scan(entries:keys:) -> [UInt32]         positions of the 36-byte entries that pa
 pads(point:keys:) -> 192 bytes?         the six pads Poseidon(k, i) of a ciphertext's point; nil if the ledger refuses it
 ```
 
-**The ledger's functions** (`mobile/src/ledger.rs`, `midnight-ledger-v9` 1.0.1, the release of the web wallet's
-`@midnightntwrk/ledger-v9` 1.0.1; each is the package's function of the same name)
+**The ledger's functions** (`mobile/src/ledger.rs`, `midnight-ledger-v9` 1.0.2, the release of the prover's
+`@midnightntwrk/ledger-v9` 1.0.2; each is the package's function of the same name. The web wallet's package, 1.0.1,
+differs from it only in how contract calls are partitioned, which none of these functions reaches)
 
 ```text
 coinCommitment(coin:coinPublicKey:) -> 32 bytes          ShieldedCoin { nonce, tokenType, value }; the kernel's commitment
@@ -113,7 +114,9 @@ dustGenerationValue(generationInfo:) -> 32 bytes   what a generation tree's posi
 `mobile/tests/` checks them against UmbraDB's client vectors (`mobile/tests/vectors/`, copied from UmbraDB `a7bcd41e`
 by `scripts/vendor-umbradb-vectors.sh`) and against the web wallet's values for fixed test secrets
 (`mobile/tests/web-wallet-reference.json`). The library exports none of the scan kernel's WebAssembly names (`scan`,
-`alloc`, …): `scripts/build-ios.sh` fails if it does.
+`alloc`, …): `scripts/build-ios.sh` fails if it does. `mobile/tests/node/cross-version.mjs` (Node; `npm ci
+--ignore-scripts` there first) checks that the ledger package's two releases read each other's transactions and states
+byte for byte: the web wallet's 1.0.1 and the prover's 1.0.2, the release this library is on.
 
 ## Build
 
