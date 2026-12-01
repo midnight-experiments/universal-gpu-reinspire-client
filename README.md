@@ -132,12 +132,13 @@ scan/kernel/build.sh --check   # rebuilds the scan kernel in Docker and compares
 over plain HTTP:
 
 ```text
-ps-server [--port 8787] [--web DIR] [--reports FILE] [--table ROWSxCOLS]...
+ps-server [--port 8787] [--listen 127.0.0.1] [--web DIR] [--reports FILE] [--table ROWSxCOLS]...
 GET /tables, GET /t/{ROWSxCOLS}/masks, GET /t/{ROWSxCOLS}/row/{n} (the expected row), POST /t/{ROWSxCOLS}/answer,
 POST /report (one JSON line, appended to the reports file), GET /{file} (from --web)
 ```
 
-It is a test harness only: no TLS, one connection at a time. The platform repositories start it, run their round
+It is a test harness only: no TLS, one connection at a time. It listens on `127.0.0.1` unless `--listen` gives
+another address (a phone on the network needs the machine's local address there). The platform repositories start it, run their round
 trip against it, and check that every decoded row equals `/row/{n}` byte for byte. It is not UmbraDB's server, which
 answers tables by capacity and height and is not in this repository.
 
