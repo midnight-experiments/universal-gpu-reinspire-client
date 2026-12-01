@@ -32,7 +32,7 @@ From `examples/private-shielded-sync/` on the branch `poc-dust-sync` of `midnigh
 
 | Here | There | Changed |
 |---|---|---|
-| `scan/kernel/` | `kernel/`: `Cargo.toml`, `Cargo.lock`, `build.sh`, `src/`, `pss-kernel.wasm`, `pss-kernel.wasm.sha256` | No |
+| `scan/kernel/` | `kernel/`: `Cargo.toml`, `Cargo.lock`, `build.sh`, `src/`, `pss-kernel.wasm`, `pss-kernel.wasm.sha256` | `src/lib.rs`: the exports are unmangled on wasm32 only (`cfg_attr`), so a native library that links the kernel has no global `scan`, `alloc`, … ; no line moved, and `build.sh --check` rebuilds the committed WebAssembly byte for byte |
 | `scan/webgpu/device.ts`, `field.ts`, `scan-wgsl.ts`, `scan.ts`, `scanner.ts` | `gpu/`, the same names | No |
 | `scan/webgpu/poseidon-constants.json` | `test/fixtures/poseidon-constants.json` | No |
 | `scan/web/secret-key.ts` | `kernel/secret-key.ts` | No |

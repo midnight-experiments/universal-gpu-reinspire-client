@@ -6,7 +6,7 @@ GPU through WebGPU. Both take the same input and give the same matches.
 
 | Folder | What | Built to |
 |---|---|---|
-| `kernel/` | `pss-kernel`: the test of an entry, the six pads of a ciphertext's point, Poseidon of two elements, a coin's commitment and the encryption public key, on the Midnight ledger's published crates | `kernel/pss-kernel.wasm`, committed with its SHA-256; `kernel/build.sh --check` rebuilds it in Docker and compares |
+| `kernel/` | `pss-kernel`: the test of an entry, the six pads of a ciphertext's point, Poseidon of two elements, a coin's commitment and the encryption public key, on the Midnight ledger's published crates | `kernel/pss-kernel.wasm`, committed with its SHA-256; `kernel/build.sh --check` rebuilds it in Docker and compares. Natively, into the iOS library ([`../mobile/`](../mobile/)), where its exports keep local names |
 | `web/` | `kernel.ts`: loads the kernel after checking its digest, and wraps its exports (Web APIs only: a page, a Web Worker, Node). `secret-key.ts`: the scalar the scan takes, read from the ledger package's serialization of the encryption secret key | TypeScript, used as source |
 | `webgpu/` | The scan on a GPU: the WGSL kernel (`scan-wgsl.ts`, `field.ts`: 255-bit field arithmetic in 13-bit limbs, since WGSL has no 64-bit integers) and its driver (`scan.ts`, `device.ts`). `poseidon-constants.json` are Poseidon's constants. `self-test.ts` is a known scan | TypeScript, used as source |
 

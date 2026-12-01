@@ -150,10 +150,10 @@ pub fn write_coin(info: &Info, out: &mut [u8]) {
     out[48..80].copy_from_slice(&info.nonce.0.0);
 }
 
-// ---- Exports over linear memory ----
+// ---- Exports over linear memory: unmangled on wasm32 only; a native build keeps them local (no global `scan`) ----
 
 /// Reserves `len` bytes and returns their address (8-byte aligned). Never freed except by `dealloc`.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn alloc(len: u32) -> *mut u8 {
     let words = (len as usize).div_ceil(8).max(1);
     let mut v = Vec::<u64>::with_capacity(words);
@@ -166,7 +166,7 @@ pub extern "C" fn alloc(len: u32) -> *mut u8 {
 ///
 /// # Safety
 /// `ptr` and `len` must come from one `alloc` call, and the bytes must not be used afterwards.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn dealloc(ptr: *mut u8, len: u32) {
     let words = (len as usize).div_ceil(8).max(1);
     unsafe { drop(Vec::<u64>::from_raw_parts(ptr as *mut u64, 0, words)) };
@@ -177,7 +177,7 @@ pub unsafe extern "C" fn dealloc(ptr: *mut u8, len: u32) {
 ///
 /// # Safety
 /// The pointers must address `count × 36`, 32 and `count × 4` valid bytes.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn scan(entries: *const u8, count: u32, secret: *const u8, out: *mut u32) -> i32 {
     let entries = unsafe { std::slice::from_raw_parts(entries, count as usize * ENTRY_BYTES) };
     let Some(sk) = secret_scalar(unsafe { std::slice::from_raw_parts(secret, 32) }) else { return BAD_SECRET };
@@ -193,7 +193,7 @@ pub unsafe extern "C" fn scan(entries: *const u8, count: u32, secret: *const u8,
 ///
 /// # Safety
 /// The pointers must address `count × 36`, 32 and `count × 32` valid bytes.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn scan_values(entries: *const u8, count: u32, secret: *const u8, out: *mut u8) -> i32 {
     let entries = unsafe { std::slice::from_raw_parts(entries, count as usize * ENTRY_BYTES) };
     let Some(sk) = secret_scalar(unsafe { std::slice::from_raw_parts(secret, 32) }) else { return BAD_SECRET };
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn scan_values(entries: *const u8, count: u32, secret: *co
 ///
 /// # Safety
 /// The pointers must address 32, 32 and 192 valid bytes.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn pads(point: *const u8, secret: *const u8, out: *mut u8) -> i32 {
     let Some(sk) = secret_scalar(unsafe { std::slice::from_raw_parts(secret, 32) }) else { return BAD_SECRET };
     let Some(pads) = pads_of(unsafe { std::slice::from_raw_parts(point, 32) }, &sk) else { return REJECTED };
@@ -226,7 +226,7 @@ pub unsafe extern "C" fn pads(point: *const u8, secret: *const u8, out: *mut u8)
 ///
 /// # Safety
 /// The pointers must address 32, 32 and 32 valid bytes.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn hash2_raw(a: *const u8, b: *const u8, out: *mut u8) -> i32 {
     let a = Fr::from_le_bytes(unsafe { std::slice::from_raw_parts(a, 32) });
     let b = Fr::from_le_bytes(unsafe { std::slice::from_raw_parts(b, 32) });
@@ -241,7 +241,7 @@ pub unsafe extern "C" fn hash2_raw(a: *const u8, b: *const u8, out: *mut u8) -> 
 ///
 /// # Safety
 /// The pointers must address 224, 32 and 81 valid bytes.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn decrypt_coin(ciphertext: *const u8, secret: *const u8, out: *mut u8) -> i32 {
     let ciphertext = unsafe { std::slice::from_raw_parts(ciphertext, CIPHERTEXT_BYTES) };
     let secret = unsafe { std::slice::from_raw_parts(secret, 32) };
@@ -262,7 +262,7 @@ pub unsafe extern "C" fn decrypt_coin(ciphertext: *const u8, secret: *const u8, 
 ///
 /// # Safety
 /// The pointers must address 32 and 32 valid bytes.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn leaf(commitment: *const u8, out: *mut u8) -> i32 {
     let c = hash_output(unsafe { std::slice::from_raw_parts(commitment, 32) });
     unsafe { std::slice::from_raw_parts_mut(out, 32) }.copy_from_slice(&degrade_to_transient(c).as_le_bytes());
@@ -273,7 +273,7 @@ pub unsafe extern "C" fn leaf(commitment: *const u8, out: *mut u8) -> i32 {
 ///
 /// # Safety
 /// The pointers must address 80, 32 and 32 valid bytes.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn commitment(coin: *const u8, coin_public_key: *const u8, out: *mut u8) -> i32 {
     let coin = unsafe { std::slice::from_raw_parts(coin, COIN_BYTES) };
     let cpk = unsafe { std::slice::from_raw_parts(coin_public_key, 32) };
@@ -286,7 +286,7 @@ pub unsafe extern "C" fn commitment(coin: *const u8, coin_public_key: *const u8,
 ///
 /// # Safety
 /// The pointers must address 32 and 32 valid bytes.
-#[unsafe(no_mangle)]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn public_key(secret: *const u8, out: *mut u8) -> i32 {
     let mut repr = [0u8; 32];
     repr.copy_from_slice(unsafe { std::slice::from_raw_parts(secret, 32) });
