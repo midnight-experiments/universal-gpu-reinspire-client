@@ -165,10 +165,16 @@ run it). Its transactions come from made-up keys only.
 the proof server runs, called natively.
 
 ```text
+provingMaterialFiles() -> [ExpectedMaterialFile { name, sha256, size, what }]
+                                                          the 12 files a shielded transfer with its Dust fee needs
+                                                          (29,947,618 bytes), for an app to download and check
 ProvingMaterial(files: [MaterialFile { name, bytes }])   the data provider's files under their names
                                                           (zswap/10/spend.prover, …, bls_midnight_2p15), each checked
                                                           against the SHA-256 the ledger expects
 prove(unproven:material:threads:) -> Data                 the proved, bound transaction; blocks until it is made
+transactionHash(proved:) -> String                        (any build) the proved transaction's hash, as the ledger
+                                                          package's transactionHash(), which the web wallet marks a
+                                                          transfer's spent coins with
 ```
 
 - `unproven` is an unproved transaction's bytes (`draftTransfer`'s, or the package's `UnprovenTransaction`); the result
@@ -177,6 +183,14 @@ prove(unproven:material:threads:) -> Data                 the proved, bound tran
 - `threads` sizes both pools the prover runs on: `rayon`'s, and the one `blst` keeps for its multi-scalar
   multiplications, which `mobile/vendor/threadpool` (`threadpool` 1.8.1 with `set_default_pool_threads` added; its
   `ORIGIN.md`) makes settable. That pool is one for the whole process.
+- **The bytes handed in are zeroed**: `prove` takes them as `SecretBytes` (`Vec<u8>`'s wire form and type metadata, so
+  Swift passes a `Data`), whose UniFFI buffer is zeroed as soon as they are read and whose copy is zeroed once the
+  ledger has read the transaction, before the proofs start. The copy the generated Swift writes before the call and
+  the ledger's own structures are freed without being zeroed.
+- The files of `provingMaterialFiles` are named from the ledger's own lists (`ZSWAP_EXPECTED_FILES`,
+  `DUST_EXPECTED_FILES`), so their generation is the ledger's; the sizes are those the data provider
+  (`https://srs.midnight.network/`) served on 2026-12-01. The Zswap signing circuit's files are not among them: a
+  shielded transfer makes no Zswap signature.
 - It adds no crate: the prover's crates are in the build already through the ledger's proof verification.
 - `prove-bench` (feature `bench`) measures it: `cargo build --profile mobile --features bench --bin prove-bench`, then
   `prove-bench --material <folder> --transaction <file> --threads <n> [--repeat 2] [--out <folder>]` prints one JSON
@@ -184,6 +198,10 @@ prove(unproven:material:threads:) -> Data                 the proved, bound tran
   with it; `DIST` names another output folder.
 - `mobile/tests/prove.rs` reads two synthetic unproved transactions (made-up keys) and checks the refusal without
   material; proving them with the material is measured and verified outside this repository.
+  `mobile/tests/transaction_hash.rs` checks `transactionHash` on the same two transactions proved by `prove`
+  (`tests/prove/*.proved.bin`, verified outside this repository) against the hashes the ledger package
+  `@midnightntwrk/ledger-v9` 1.0.2 gives (`tests/prove/transaction-hashes.json`, written by
+  `mobile/tests/node/transaction-hash.mjs`).
 
 ## Build
 

@@ -24,20 +24,20 @@ use crate::keys::{prefix, scale_compact};
 use crate::ledger::{coin_info, generation, parameters, qualified};
 use crate::{
     DustGenerationInfo, DustParameters, PsError, QualifiedDustOutput, ShieldedCoin, WalletKeys, bytes32, decimal_u128,
-    failed, field,
+    failed, field, to_hex,
 };
 use base_crypto::time::Timestamp;
 use bech32::Bech32m;
 use bech32::primitives::decode::CheckedHrpstring;
 use coin_structure::coin::{Info, PublicKey as CoinPublicKey, ShieldedTokenType};
 use ledger::dust::{DustActions, DustLocalState};
-use ledger::structure::{Intent, LedgerParameters, ProofPreimageMarker, Signature, Transaction};
+use ledger::structure::{Intent, LedgerParameters, ProofMarker, ProofPreimageMarker, Signature, Transaction};
 use rand::{CryptoRng, Rng};
-use serialize::{Deserializable, tagged_deserialize, tagged_serialize};
+use serialize::{Deserializable, Serializable, tagged_deserialize, tagged_serialize};
 use std::sync::Arc;
 use storage::arena::Sp;
 use storage::db::InMemoryDB;
-use transient_crypto::commitment::PedersenRandomness;
+use transient_crypto::commitment::{PedersenRandomness, PureGeneratorPedersen};
 use transient_crypto::curve::Fr;
 use transient_crypto::encryption;
 use transient_crypto::merkle_tree::MerkleTreeCollapsedUpdate;
@@ -703,6 +703,25 @@ fn pay_fee_with_dust<R: Rng + CryptoRng + ?Sized>(
         v_fee = fee;
     }
     Err(failed("the Dust fee did not settle in six rounds"))
+}
+
+/// A proved, signed and bound transaction (bytes of a `Transaction<Signature, ProofMarker, PureGeneratorPedersen>`, as
+/// `prove` and the ledger package's `serialize()` give them).
+type Proved = Transaction<Signature, ProofMarker, PureGeneratorPedersen, InMemoryDB>;
+
+/// The transaction's hash, as the web wallet reads it once the transfer is proved (`finished.transactionHash()` in
+/// `src/send/transfer.ts`) and marks the coins it spent with: the ledger package's `Transaction.transactionHash()`
+/// (`ledger-wasm/src/tx.rs` at tag `ledger-9.1.0.2`), the hex of the serialized `TransactionHash`, which is the SHA-256
+/// of the transaction's tagged serialization. Refused, as the package refuses: bytes that are not a proved, signed and
+/// bound transaction.
+#[uniffi::export]
+pub fn transaction_hash(proved: Vec<u8>) -> Result<String, PsError> {
+    let transaction: Proved = tagged_deserialize(&mut &proved[..])
+        .map_err(|_| failed("the bytes are not a proved, signed and bound transaction"))?;
+    let mut hash = Vec::new();
+    Serializable::serialize(&transaction.transaction_hash(), &mut hash)
+        .map_err(|_| failed("the transaction's hash could not be serialized"))?;
+    Ok(to_hex(&hash))
 }
 
 #[cfg(test)]

@@ -168,7 +168,7 @@ fn main() {
         let load_before = load();
         let cpu_before = cpu_ms();
         let started = Instant::now();
-        let result = prove(unproven.clone(), material.clone(), threads);
+        let result = prove(unproven.clone().into(), material.clone(), threads);
         let ms = started.elapsed().as_secs_f64() * 1000.0;
         let cpu = cpu_ms() - cpu_before;
         done.store(true, Ordering::Release);

@@ -18,9 +18,17 @@
 //! share the count of the last one.
 //!
 //! **The unproved transaction is a secret** (its proofs' inputs hold the coins' secret keys and the Dust secret key):
-//! a refusal's reason holds none of its bytes and none of the prover's own error text.
+//! a refusal's reason holds none of its bytes and none of the prover's own error text. The bytes Swift hands in reach
+//! `prove` as `SecretBytes`: the buffer UniFFI filled is zeroed as soon as they are read out of it, and the copy read is
+//! zeroed once the ledger has read the transaction from it, before the proofs start. What is not zeroed: the copy the
+//! Swift bindings write before the call (generated code, freed when the call is made), and the ledger's own structures
+//! read from the bytes, which the ledger frees without zeroing when the proof ends.
+//!
+//! **What an app downloads**: `provingMaterialFiles` lists the files a shielded transfer with its Dust fee needs (12 of
+//! the data provider's files, 29.9 MB), each with the SHA-256 the ledger expects and its size, so an app can fetch them
+//! from the data provider, check them, and keep them.
 
-use crate::{PsError, failed};
+use crate::{PsError, failed, to_hex};
 use ledger::structure::{INITIAL_TRANSACTION_COST_MODEL, ProofMarker, ProofPreimageMarker, Signature, Transaction};
 use rand::rngs::OsRng;
 use serialize::{tagged_deserialize, tagged_serialize};
@@ -31,6 +39,7 @@ use std::sync::{Arc, Mutex};
 use storage::db::InMemoryDB;
 use transient_crypto::commitment::{PedersenRandomness, PureGeneratorPedersen};
 use transient_crypto::proofs::{KeyLocation, ParamsProver, ParamsProverProvider, ProvingKeyMaterial, Resolver};
+use zeroize::{Zeroize, Zeroizing};
 
 type Unproven = Transaction<Signature, ProofPreimageMarker, PedersenRandomness, InMemoryDB>;
 type Proved = Transaction<Signature, ProofMarker, PureGeneratorPedersen, InMemoryDB>;
@@ -55,6 +64,132 @@ const PARAMETERS: &[(&str, &str)] = &[
         "724c7c3d779148bb113c7ee9c034b2f27db16e6bdf315fde90105a9bad00b1de",
     ),
 ];
+
+/// The files a shielded transfer with its Dust fee needs, by the ledger's list (`zswap` or `dust`, the file under the
+/// ledger's generation) or a parameters' name, with their sizes in bytes as the data provider
+/// (`https://srs.midnight.network/`) served them for generation 10 on 2026-12-01 (project 00068's `material/manifest.json`).
+/// The Zswap signing circuit's files (`zswap/10/sign.*`) are not here: a shielded transfer makes no Zswap signature.
+const TRANSFER_MATERIAL: &[(&str, &str, u64)] = &[
+    ("zswap", "spend.prover", 11_020_001),
+    ("zswap", "spend.verifier", 2_311),
+    ("zswap", "spend.bzkir", 1_294),
+    ("zswap", "output.prover", 5_730_182),
+    ("zswap", "output.verifier", 2_311),
+    ("zswap", "output.bzkir", 494),
+    ("dust", "spend.prover", 2_175_878),
+    ("dust", "spend.verifier", 1_351),
+    ("dust", "spend.bzkir", 2_584),
+    ("", "bls_midnight_2p13", 1_573_252),
+    ("", "bls_midnight_2p14", 3_146_116),
+    ("", "bls_midnight_2p15", 6_291_844),
+];
+
+/// One file of the proving material an app downloads: its name (the data provider's path, below its address), the
+/// SHA-256 the ledger expects (hex), its size in bytes, and what it is.
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct ExpectedMaterialFile {
+    pub name: String,
+    pub sha256: String,
+    pub size: u64,
+    pub what: String,
+}
+
+/// The files of the proving material a shielded transfer with its Dust fee needs (the Zswap spend and output circuits,
+/// the Dust spend circuit, the parameters for 2^13 to 2^15 rows), in the data provider's order: 12 files, 29,947,618
+/// bytes. An app downloads each from `<source>/<name>`, checks its SHA-256, and hands them to `ProvingMaterial`.
+#[uniffi::export]
+pub fn proving_material_files() -> Vec<ExpectedMaterialFile> {
+    TRANSFER_MATERIAL
+        .iter()
+        .map(|&(list, file, size)| {
+            let (name, what) = match list {
+                "zswap" | "dust" => {
+                    let files = if list == "zswap" {
+                        zswap::ZSWAP_EXPECTED_FILES
+                    } else {
+                        ledger::dust::DUST_EXPECTED_FILES
+                    };
+                    let (name, _, what) = files
+                        .iter()
+                        .find(|(name, ..)| name.starts_with(&format!("{list}/")) && name.ends_with(&format!("/{file}")))
+                        .expect("the ledger lists every circuit file of a transfer");
+                    (name.to_string(), what.to_string())
+                }
+                _ => {
+                    let rows = file.trim_start_matches("bls_midnight_2p");
+                    (
+                        file.to_string(),
+                        format!("public parameters for circuits of up to 2^{rows} rows"),
+                    )
+                }
+            };
+            let sha256 = expected_sha256(&name).expect("the ledger expects a hash for each file");
+            ExpectedMaterialFile {
+                name,
+                sha256: to_hex(&sha256),
+                size,
+                what,
+            }
+        })
+        .collect()
+}
+
+/// The unproved transaction's bytes as `prove` receives them from Swift: UniFFI's buffer is zeroed as soon as the bytes
+/// are read out of it, and the bytes read are zeroed when this is dropped. Swift sees a `Data`, as for any `Vec<u8>`:
+/// the lifting below is `Vec<u8>`'s (an `i32` count, big-endian, then the bytes) with the zeroing added.
+pub struct SecretBytes(Zeroizing<Vec<u8>>);
+
+impl From<Vec<u8>> for SecretBytes {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self(Zeroizing::new(bytes))
+    }
+}
+
+impl SecretBytes {
+    /// Reads the bytes out of a buffer UniFFI filled, then zeroes the whole buffer, read or not.
+    fn read_and_zero(buffer: &mut [u8]) -> uniffi::Result<Self> {
+        let read = (|| {
+            let mut rest: &[u8] = buffer;
+            let value = <Self as uniffi::Lift<crate::UniFfiTag>>::try_read(&mut rest)?;
+            if !rest.is_empty() {
+                uniffi::deps::anyhow::bail!("junk data left in buffer after lifting (count: {})", rest.len());
+            }
+            Ok(value)
+        })();
+        buffer.zeroize();
+        read
+    }
+}
+
+// SAFETY: the same wire form as `Vec<u8>`'s `Lift` (uniffi_core 0.29.5, `ffi_converter_impls.rs`), which the Swift
+// bindings write for a `Data`, and the same type metadata (`TYPE_ID_META` below), so the bindings are generated as for a
+// `Vec<u8>`.
+unsafe impl uniffi::Lift<crate::UniFfiTag> for SecretBytes {
+    type FfiType = uniffi::RustBuffer;
+
+    fn try_lift(buffer: uniffi::RustBuffer) -> uniffi::Result<Self> {
+        let mut held = buffer.destroy_into_vec();
+        Self::read_and_zero(&mut held)
+    }
+
+    fn try_read(buffer: &mut &[u8]) -> uniffi::Result<Self> {
+        if buffer.len() < 4 {
+            uniffi::deps::anyhow::bail!("not enough bytes for a length");
+        }
+        let (count, rest) = buffer.split_at(4);
+        let count = usize::try_from(i32::from_be_bytes(count.try_into().expect("four bytes")))?;
+        if rest.len() < count {
+            uniffi::deps::anyhow::bail!("not enough bytes for {count} bytes");
+        }
+        let (bytes, rest) = rest.split_at(count);
+        *buffer = rest;
+        Ok(Self(Zeroizing::new(bytes.to_vec())))
+    }
+}
+
+impl uniffi::TypeId<crate::UniFfiTag> for SecretBytes {
+    const TYPE_ID_META: uniffi::MetadataBuffer = <Vec<u8> as uniffi::TypeId<crate::UniFfiTag>>::TYPE_ID_META;
+}
 
 /// One file of the proving material, under the name Midnight's data provider gives it (`zswap/10/spend.prover`,
 /// `bls_midnight_2p15`, …).
@@ -198,15 +333,19 @@ impl ParamsProverProvider for MaterialResolver<'_> {
 ///
 /// Refused: `threads` out of range, bytes that are not an unproved transaction, material that lacks a file a proof
 /// needs (named in the reason), a proof the prover cannot make.
+///
+/// The bytes handed in are zeroed once the ledger has read the transaction from them, before the proofs start, and on
+/// every refusal (`SecretBytes`).
 #[uniffi::export]
-pub fn prove(unproven: Vec<u8>, material: Arc<ProvingMaterial>, threads: u32) -> Result<Vec<u8>, PsError> {
+pub fn prove(unproven: SecretBytes, material: Arc<ProvingMaterial>, threads: u32) -> Result<Vec<u8>, PsError> {
     if !(1..=MAX_THREADS).contains(&threads) {
         return Err(failed(format!(
             "threads must be between 1 and {MAX_THREADS}, got {threads}"
         )));
     }
     let transaction: Unproven =
-        tagged_deserialize(&mut &unproven[..]).map_err(|_| failed("the bytes are not an unproved transaction"))?;
+        tagged_deserialize(&mut &unproven.0[..]).map_err(|_| failed("the bytes are not an unproved transaction"))?;
+    drop(unproven);
     let resolver = MaterialResolver {
         material: &material,
         missing: Mutex::new(BTreeSet::new()),
@@ -288,10 +427,82 @@ mod tests {
     fn prove_refuses_a_thread_count_out_of_range_and_bytes_that_are_not_a_transaction() {
         let material = ProvingMaterial::new(vec![]).unwrap();
         for threads in [0, MAX_THREADS + 1] {
-            let refused = prove(vec![], material.clone(), threads);
+            let refused = prove(vec![].into(), material.clone(), threads);
             assert!(matches!(refused, Err(PsError::Failed { reason }) if reason.contains("threads must be")));
         }
-        let refused = prove(vec![0; 16], material, 1);
+        let refused = prove(vec![0; 16].into(), material, 1);
         assert!(matches!(refused, Err(PsError::Failed { reason }) if reason.contains("not an unproved transaction")));
+    }
+
+    /// The buffer UniFFI filled, as the Swift bindings write a `Data` (an `i32` count, big-endian, then the bytes).
+    fn wire(bytes: &[u8]) -> Vec<u8> {
+        let mut buffer = (bytes.len() as i32).to_be_bytes().to_vec();
+        buffer.extend_from_slice(bytes);
+        buffer
+    }
+
+    #[test]
+    fn secret_bytes_are_read_as_vec_u8_is_and_the_buffer_is_zeroed() {
+        let secret = b"an unproved transaction".to_vec();
+        let mut buffer = wire(&secret);
+        let read = SecretBytes::read_and_zero(&mut buffer).expect("read");
+        assert_eq!(&read.0[..], &secret[..]);
+        assert!(buffer.iter().all(|&b| b == 0), "the buffer is zeroed");
+        // As `Vec<u8>` reads the same buffer.
+        let as_vec = <Vec<u8> as uniffi::Lift<crate::UniFfiTag>>::try_read(&mut &wire(&secret)[..]).unwrap();
+        assert_eq!(as_vec, secret);
+        // Refused, and zeroed all the same: a count past the end, junk after the bytes.
+        let mut short = wire(&secret);
+        short.truncate(10);
+        assert!(SecretBytes::read_and_zero(&mut short).is_err());
+        assert!(short.iter().all(|&b| b == 0));
+        let mut junk = wire(&secret);
+        junk.push(7);
+        assert!(SecretBytes::read_and_zero(&mut junk).is_err());
+        assert!(junk.iter().all(|&b| b == 0));
+        // The same type metadata as `Vec<u8>`, so Swift sees a `Data`.
+        assert_eq!(
+            <SecretBytes as uniffi::TypeId<crate::UniFfiTag>>::TYPE_ID_META.as_ref(),
+            <Vec<u8> as uniffi::TypeId<crate::UniFfiTag>>::TYPE_ID_META.as_ref()
+        );
+    }
+
+    #[test]
+    fn the_transfer_material_is_twelve_files_the_ledger_knows() {
+        let files = proving_material_files();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "zswap/10/spend.prover",
+                "zswap/10/spend.verifier",
+                "zswap/10/spend.bzkir",
+                "zswap/10/output.prover",
+                "zswap/10/output.verifier",
+                "zswap/10/output.bzkir",
+                "dust/10/spend.prover",
+                "dust/10/spend.verifier",
+                "dust/10/spend.bzkir",
+                "bls_midnight_2p13",
+                "bls_midnight_2p14",
+                "bls_midnight_2p15",
+            ]
+        );
+        assert_eq!(files.iter().map(|f| f.size).sum::<u64>(), 29_947_618);
+        assert_eq!(
+            files[0].sha256,
+            "19d234b5c68b7212ad6b0ec9334a95594748154128f3704eb576bcc843cc5c45"
+        );
+        assert_eq!(
+            files[11].sha256,
+            "724c7c3d779148bb113c7ee9c034b2f27db16e6bdf315fde90105a9bad00b1de"
+        );
+        for file in &files {
+            assert_eq!(
+                expected_sha256(&file.name).map(|h| to_hex(&h)),
+                Some(file.sha256.clone())
+            );
+            assert!(!file.what.is_empty());
+        }
     }
 }

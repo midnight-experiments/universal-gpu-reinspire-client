@@ -10,7 +10,7 @@ use ps_client::{MaterialFile, ProvingMaterial, PsError, prove};
 
 fn refusal(file: &str, material: Vec<MaterialFile>) -> String {
     let bytes = std::fs::read(format!("{}/tests/prove/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
-    match prove(bytes, ProvingMaterial::new(material).unwrap(), 2) {
+    match prove(bytes.into(), ProvingMaterial::new(material).unwrap(), 2) {
         Err(PsError::Failed { reason }) => reason,
         Ok(_) => panic!("{file} was proved without its material"),
     }

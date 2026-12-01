@@ -1,0 +1,16 @@
+{
+  "madeWith": "@midnightntwrk/ledger-v9 1.0.2 in Node v24.9.0",
+  "what": "Transaction.deserialize('signature', 'proof', 'binding', bytes).transactionHash() for each proved transaction",
+  "transactions": {
+    "dust-spend.proved.bin": {
+      "bytes": 3289,
+      "sha256": "1a6ed8fabe1d737be41d77dc025e2fcbdc73bb404b957d0137831a2ca3fc2724",
+      "transactionHash": "1a6ed8fabe1d737be41d77dc025e2fcbdc73bb404b957d0137831a2ca3fc2724"
+    },
+    "zswap-transfer.proved.bin": {
+      "bytes": 15362,
+      "sha256": "147faff30c29bc64bb20b6779530351f901a987441631aa44fbf50c304d0b5fa",
+      "transactionHash": "147faff30c29bc64bb20b6779530351f901a987441631aa44fbf50c304d0b5fa"
+    }
+  }
+}
