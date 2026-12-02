@@ -3,13 +3,15 @@
 #   vendor/ipir-sp/  five crates of `valargroup/ipir-sp` at 791b528, with the patches of patches/ (vendor/ORIGIN.md)
 #   client/          ipir-sp-client: the profile `ipir-sp-1`, a request for a row and the decoding of its answer
 #   wasm/            ipir-sp-wasm: the C-ABI WebAssembly over `client` for the Web (no wasm-bindgen)
-#   uniffi/          ps-client: `client` with UniFFI bindings for Swift and Kotlin; `uniffi-bindgen`, `ps-native-bench`
+#   uniffi/          ps-client: `client` with UniFFI bindings for Kotlin (Android) and the round trips; `uniffi-bindgen`,
+#                    `ps-native-bench`
 #   server/          ps-server: builds test tables and answers requests over HTTP, for the platform round trips
 #   wasm-host/       ps-wasm-host: the C-ABI wasm in wasmtime (Cranelift / Pulley), for comparison only
 #
 # `client/`, `wasm/`, `patches/` and `vendor/` are UmbraDB's `native/ipir-sp/` folders of the same names, at the same
 # paths from the workspace's root, so that the WebAssembly built here has the bytes of UmbraDB's (ORIGIN.md).
-# The scan (`scan/`) is a workspace of its own: it builds on the ledger's crates with another toolchain.
+# The scan (`scan/`) and the iOS library (`mobile/`: the PIR client of `uniffi/src/pir.rs`, the wallet's keys, the scan
+# and the ledger's functions) are workspaces of their own: they build on the ledger's crates with another toolchain.
 #
 # The platform shells live in umbra-web-client, umbra-ios-client and umbra-android-client, which consume dist/.
 [workspace]
@@ -27,7 +29,7 @@ members = [
   "wasm-host",
 ]
 default-members = ["client", "uniffi", "server"]
-exclude = ["scan"]
+exclude = ["scan", "mobile"]
 
 # The vendored crates take spiral-rs from their workspace, as upstream's root manifest declares it: Valar's fork, at
 # upstream's pin.

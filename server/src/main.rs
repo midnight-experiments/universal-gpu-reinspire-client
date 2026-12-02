@@ -1,7 +1,11 @@
 //! ps-server: builds IPIR+SP tables of random cells and answers requests over plain HTTP (std only, one connection at
 //! a time), so that each platform's client does a full round trip against the native server code.
 //!
-//!   ps-server [--port 8787] [--web DIR] [--reports FILE] [--table ROWSxCOLS]...   (default table: 2048x2048)
+//!   ps-server [--port 8787] [--listen 127.0.0.1] [--web DIR] [--reports FILE] [--table ROWSxCOLS]...
+//!   (default table: 2048x2048)
+//!
+//! It listens on 127.0.0.1 unless `--listen` gives another address: a phone on the network needs the machine's
+//! local address there, and then `POST /report` and every table are open to that network while it runs.
 //!
 //! Routes (a table is named `ROWSxCOLS`):
 //!   GET  /tables                  JSON list of the tables (rows, cols, setup identifier, byte lengths)
@@ -189,8 +193,9 @@ fn handle(mut stream: TcpStream, tables: &[Table], web: &PathBuf, reports: &Path
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let (mut port, mut web, mut reports, mut shapes) = (
+    let (mut port, mut listen, mut web, mut reports, mut shapes) = (
         8787u16,
+        String::from("127.0.0.1"),
         PathBuf::from("web"),
         PathBuf::from("results/reports.jsonl"),
         Vec::new(),
@@ -199,6 +204,7 @@ fn main() {
         let value = args.next().expect("a value after each flag");
         match arg.as_str() {
             "--port" => port = value.parse().expect("port"),
+            "--listen" => listen = value,
             "--web" => web = value.into(),
             "--reports" => reports = value.into(),
             "--table" => {
@@ -215,8 +221,8 @@ fn main() {
         std::fs::create_dir_all(dir).expect("reports folder");
     }
     let tables: Vec<Table> = shapes.into_iter().map(|(r, c)| build(r, c)).collect();
-    let listener = TcpListener::bind(("0.0.0.0", port)).expect("bind");
-    eprintln!("listening on http://localhost:{port}");
+    let listener = TcpListener::bind((listen.as_str(), port)).expect("bind");
+    eprintln!("listening on http://{listen}:{port}");
     for stream in listener.incoming().flatten() {
         if let Err(e) = handle(stream, &tables, &web, &reports) {
             eprintln!("connection: {e}");

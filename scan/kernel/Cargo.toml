@@ -12,9 +12,11 @@ crate-type = ["cdylib", "rlib"]
 
 # The ledger's published crates at the versions the public `node-2.1.101` tag of `midnight-node` locks (the
 # `ledger-9.1.0.1` release, the code Preprod's node runs). `Cargo.lock` pins every other crate, at the node's version
-# wherever the node locks the same crate; `build.sh` builds with `--locked`.
+# wherever the node locks the same crate; `build.sh` builds with `--locked`. `transient-crypto` also takes 3.1.0 (the
+# `ledger-9.1.0.2` release, which only adds `PureGeneratorPedersen::smallest_representable`), so the iOS library
+# (`../../mobile`) can take the ledger crate 1.0.2 beside this kernel; this crate's own lock stays at 3.0.1.
 [dependencies]
-transient-crypto = { package = "midnight-transient-crypto", version = "=3.0.1" }
+transient-crypto = { package = "midnight-transient-crypto", version = ">=3.0.1, <=3.1.0" }
 coin-structure = { package = "midnight-coin-structure", version = "=3.0.1" }
 base-crypto = { package = "midnight-base-crypto", version = "=1.1.1" }
 serialize = { package = "midnight-serialize", version = "=1.2.1" }

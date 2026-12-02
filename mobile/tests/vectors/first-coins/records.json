@@ -1,0 +1,74 @@
+{
+ "about": "First-coin records of docs/private-sync/dust/first-coins.md from the real Dust events of ../dust-events/events.json: per first coin its index (the generation index), its owner's Dust public key (32 bytes little-endian), its map entry (bytes 0 to 3 of the key), its 64-byte record, and the nonce, commitment and generation leaf the ledger stored, which a wallet computes from the record with the key (dustFirstNonce, dustCommitment, the generation record's hash). Per generation update its change-log entry (index u32, spent time u32 seconds since 2000-01-01), the 4 bytes it writes at byte 60 of the record, and the leaf of the Night record it gives. spentInPlace: the first coin with an initial value, before and after a spent time chosen for the vector (not the chain's), with its change entry and both leaves. Hex lowercase; times in the record count from 2000-01-01 (946,684,800 seconds after 1970). Written by test/features/mod-dust-first-coins/records-vector.test.ts.",
+ "firstCoins": [
+  {
+   "network": "preprod",
+   "height": 3348434,
+   "index": 0,
+   "owner": "13f7f35027a89a21c0f1f69f451030ca6062bc25c7b836a7f54ef94663c5715a",
+   "mapEntry": "13f7f350",
+   "record": "701fab9c2d03697c3cc48fdda6ef3eed41aaaa0b170407d3d3e211bccdd54899000000000000000000000000ad387b3200000000c800000000000000ffffffff",
+   "nonce": "c44e3148b314d63430fb6562cdfacce1ea02c677ad8d37d750dcef8ed944a969",
+   "commitment": "295276544abe33e642605b1f170a21b164320546354b55dc2f695f200136df2e",
+   "generationLeaf": "34b5aa4d475bc2501a2b0ca1c58a7e2f1874758cac70da77e92d3109e4021c00"
+  },
+  {
+   "network": "preprod",
+   "height": 3349436,
+   "index": 100,
+   "owner": "a979c639f66d897ccd53d23bfb85e9ec83f4a092124be7e80d23f2195dabe82a",
+   "mapEntry": "a979c639",
+   "record": "b33e9dee9876f185c3db7bc590a61ba9fefef39bc539e41f5882ad2ec94bfa83bf2acbf5eba4f05a010000000e9284326400000078de052a01000000ffffffff",
+   "nonce": "a0aa8876d836f01b65af54bb7f2f72876b5c79e2bb9812c8bc61ca0709e95113",
+   "commitment": "32037ed09e6e214310f09beca4f4c855a1cf5d17beb2b3140d5a626b0601a912",
+   "generationLeaf": "a77cf5c83073cc7b7de70a5718c8ea7c51cd7e6a73b2291f890b6ce2a6040500"
+  },
+  {
+   "network": "mainnet",
+   "height": 3346148,
+   "index": 149,
+   "owner": "fc07fe20d84e62ae8230616d9627a24226c375a49d1aaf2de3e6ce3965e2a525",
+   "mapEntry": "fc07fe20",
+   "record": "c8c4682803ec50947bf16340544eef47b34adadf25aa3cf6593780af54792a05000000000000000000000000f9bf77329500000075a4912500000000ffffffff",
+   "nonce": "8917829d57013c1cc805b801dfa9fea6e402d1f9f2f0851b89ce5c27bc925d07",
+   "commitment": "2ef1373c82bfe0caee624c8c45742bc3bd3cfa90da06b339fdf1941357e5184b",
+   "generationLeaf": "bcce9969874e622f8f88ab53ec9934092b7c722cd405c3ef4126832beffc5f00"
+  }
+ ],
+ "updates": [
+  {
+   "network": "preprod",
+   "height": 3349598,
+   "index": 101,
+   "owner": "a979c639f66d897ccd53d23bfb85e9ec83f4a092124be7e80d23f2195dabe82a",
+   "initialNonce": "efdc05636d418ecb61f0b637c202b02914a00498d49ff184f92ff1f718ee59aa",
+   "nightValue": "2025",
+   "spentTime": "1794235008",
+   "change": "6500000000978432",
+   "spentBytes": "00978432",
+   "generationLeaf": "a4ed285704bc07b8be59ff5232b4d4124fc0b838e91066f5ea42c755d58aba00"
+  },
+  {
+   "network": "mainnet",
+   "height": 3346595,
+   "index": 3139,
+   "owner": "0e8ce6c537e6e8c1a9fce5c57012ea839e3391f4ee58dfdebcc4c6cda3851923",
+   "initialNonce": "54ad402c488c7ae6955947f3717af4827c268c84bdb50684b63efeb0ae543509",
+   "nightValue": "269294122",
+   "spentTime": "1793955692",
+   "change": "430c0000ec538032",
+   "spentBytes": "ec538032",
+   "generationLeaf": "b0d2ba09647559c4e1cb95e17df36da82d144b0e05a81d737d8b93422c883400"
+  }
+ ],
+ "spentInPlace": {
+  "index": 100,
+  "owner": "a979c639f66d897ccd53d23bfb85e9ec83f4a092124be7e80d23f2195dabe82a",
+  "spentTime": "1793491200",
+  "before": "b33e9dee9876f185c3db7bc590a61ba9fefef39bc539e41f5882ad2ec94bfa83bf2acbf5eba4f05a010000000e9284326400000078de052a01000000ffffffff",
+  "after": "b33e9dee9876f185c3db7bc590a61ba9fefef39bc539e41f5882ad2ec94bfa83bf2acbf5eba4f05a010000000e9284326400000078de052a01000000803d7932",
+  "change": "64000000803d7932",
+  "leafBefore": "a77cf5c83073cc7b7de70a5718c8ea7c51cd7e6a73b2291f890b6ce2a6040500",
+  "leafAfter": "c2ab367c450d6e64ddf792638107bf7a4c503faacfe1e99c29dc0b13367bdf00"
+ }
+}

@@ -1,0 +1,392 @@
+//! The library's views for the cross-checks against the web wallet (feature `check`; not in the iOS build). Every value
+//! is a string or a number: bytes in hex, field elements as 32 bytes little-endian in hex, large integers in decimal.
+//!
+//! - **Wallets** (`view`): `wallet-check` prints it, and `tests/web_wallet.rs` compares it with the web wallet's values,
+//!   read in Node from `keysFromSecret`, `addressesOf` and the ledger package `@midnightntwrk/ledger-v9` 1.0.1. The
+//!   input names test secrets (fixed test patterns, never a real wallet's), a coin, and a Night output with its
+//!   generations; for each secret the view holds the keys, the addresses on each network, the wallet identifier, the
+//!   coin's commitment and nullifier, and for a wallet with a Dust key the Night's first Dust coin, its commitment and
+//!   nullifier, and for each generation the generation value, the coin's value at `now`, and its successor after a
+//!   spend.
+//! - **Transfers** (`transfer_view`): `transfer-check` prints it, and `tests/transfer.rs` compares it with the web
+//!   wallet's, made by `tests/node/transfer-reference.mts` into `tests/transfer/reference.json`. The input is a
+//!   synthetic chain's public data for a made-up wallet (its coins with their paths, its Dust coin with its two paths,
+//!   the ledger parameters, the time) and the transfers asked for, each with the seed of the randomness the ledger
+//!   draws (`StreamRng`); the view is each transfer's unproved transaction and review. The transactions are made from
+//!   made-up keys only, so they are not secrets.
+
+use crate::transfer::draft_transfer_with;
+use crate::{
+    DustFee, DustGenerationInfo, DustParameters, PsError, QualifiedDustOutput, ShieldedCoin, ShieldedSpend,
+    SpendableCoin, TransferDraft, TransferRequest, WalletKeys, coin_commitment, coin_nullifier, dust_commitment,
+    dust_first_nonce, dust_generation_value, dust_nullifier, failed, successor_dust_utxo, to_hex, updated_value,
+};
+use rand::{CryptoRng, RngCore};
+use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
+use std::sync::Arc;
+
+fn text<'a>(value: &'a Value, name: &str) -> Result<&'a str, PsError> {
+    value[name]
+        .as_str()
+        .ok_or_else(|| failed(format!("the input has no text {name}")))
+}
+
+fn number(value: &Value, name: &str) -> Result<u64, PsError> {
+    value[name]
+        .as_u64()
+        .ok_or_else(|| failed(format!("the input has no number {name}")))
+}
+
+fn bytes(value: &Value, name: &str) -> Result<Vec<u8>, PsError> {
+    hex::decode(text(value, name)?).map_err(|_| failed(format!("{name} is not hex")))
+}
+
+fn output_json(output: &QualifiedDustOutput) -> Value {
+    json!({
+        "initialValue": output.initial_value,
+        "owner": to_hex(&output.owner),
+        "nonce": to_hex(&output.nonce),
+        "seq": output.seq,
+        "ctime": output.ctime,
+        "backingNight": to_hex(&output.backing_night),
+        "mtIndex": output.mt_index,
+    })
+}
+
+/// The view of every secret of `input` (the cross-check's input; see the module's description).
+pub fn view(input: &Value) -> Result<Value, PsError> {
+    let networks: Vec<String> = input["networks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|n| n.as_str().map(String::from))
+        .collect();
+    let coin_input = &input["coin"];
+    let coin = ShieldedCoin {
+        nonce: bytes(coin_input, "nonce")?,
+        token_type: bytes(coin_input, "type")?,
+        value: text(coin_input, "value")?.into(),
+    };
+    let night = &input["night"];
+    let parameters_input = &night["parameters"];
+    let parameters = DustParameters {
+        night_dust_ratio: number(parameters_input, "nightDustRatio")?,
+        generation_decay_rate: number(parameters_input, "generationDecayRate")? as u32,
+        dust_grace_period_seconds: number(parameters_input, "dustGracePeriodSeconds")?,
+    };
+    let mut wallets = Vec::new();
+    for secret in input["secrets"].as_array().into_iter().flatten() {
+        let secret = secret.as_str().ok_or_else(|| failed("a secret is not text"))?;
+        let keys = WalletKeys::from_secret(secret.to_string())?;
+        let mut addresses = Map::new();
+        for network in &networks {
+            let a = keys.addresses(network.clone())?;
+            addresses.insert(
+                network.clone(),
+                json!({ "shielded": a.shielded, "unshielded": a.unshielded, "dust": a.dust }),
+            );
+        }
+        let dust = match keys.dust_public_key() {
+            None => Value::Null,
+            Some(owner) => dust_view(night, &owner, &keys, &parameters)?,
+        };
+        wallets.push(json!({
+            "coinPublicKey": to_hex(&keys.coin_public_key()),
+            "encryptionPublicKey": to_hex(&keys.encryption_public_key()),
+            "dustPublicKey": keys.dust_public_key().map(|k| to_hex(&k)),
+            "unshieldedAddress": keys.unshielded_address().map(|a| to_hex(&a)),
+            "walletId": keys.wallet_id(),
+            "addresses": addresses,
+            "coinCommitment": to_hex(&coin_commitment(coin.clone(), keys.coin_public_key())?),
+            "coinNullifier": to_hex(&coin_nullifier(coin.clone(), keys.clone())?),
+            "dust": dust,
+        }));
+    }
+    Ok(json!({ "wallets": wallets }))
+}
+
+fn dust_view(
+    night: &Value,
+    owner: &[u8],
+    keys: &Arc<WalletKeys>,
+    parameters: &DustParameters,
+) -> Result<Value, PsError> {
+    let backing_night = bytes(night, "initialNonce")?;
+    let ctime = number(night, "ctime")?;
+    let now = number(night, "now")?;
+    let first_nonce = dust_first_nonce(backing_night.clone(), owner.to_vec())?;
+    let first = QualifiedDustOutput {
+        initial_value: text(night, "initialValue")?.into(),
+        owner: owner.to_vec(),
+        nonce: first_nonce.clone(),
+        seq: 0,
+        ctime,
+        backing_night: backing_night.clone(),
+        mt_index: number(night, "mtIndex")?,
+    };
+    let mut generations = Vec::new();
+    for dtime in night["dtimes"].as_array().into_iter().flatten() {
+        let generation = DustGenerationInfo {
+            value: text(night, "value")?.into(),
+            owner: owner.to_vec(),
+            nonce: backing_night.clone(),
+            dtime: dtime.as_u64(),
+        };
+        let successor = successor_dust_utxo(
+            first.clone(),
+            now,
+            text(night, "fee")?.into(),
+            number(night, "newIndex")?,
+            generation.clone(),
+            keys.clone(),
+            parameters.clone(),
+        )?;
+        generations.push(json!({
+            "dtime": dtime,
+            "generationValue": to_hex(&dust_generation_value(generation.clone())?),
+            "updatedValue": updated_value(ctime, first.initial_value.clone(), generation.clone(), now, parameters.clone())?,
+            "perSecond": updated_value(now, "0".into(), generation.clone(), now + 1, parameters.clone())?,
+            "successor": output_json(&successor),
+            "successorCommitment": to_hex(&dust_commitment(successor.clone())?),
+            "successorNullifier": to_hex(&dust_nullifier(successor, keys.clone())?),
+        }));
+    }
+    Ok(json!({
+        "firstNonce": to_hex(&first_nonce),
+        "firstCommitment": to_hex(&dust_commitment(first.clone())?),
+        "firstNullifier": to_hex(&dust_nullifier(first, keys.clone())?),
+        "generations": generations,
+    }))
+}
+
+// ---- Transfers ----
+
+/// The randomness of a test: a stream of bytes, block i being SHA-256(seed ‖ i as 8 bytes little-endian), consumed in
+/// order whatever is asked (`next_u32` takes 4 bytes, `next_u64` 8, little-endian), as the system's random source
+/// (`OsRng`) answers the ledger. `tests/node/transfer-reference.mts` gives the web wallet's package the same stream
+/// through `crypto.getRandomValues`, so both draw the same bytes for the same calls. For tests only: it is marked
+/// `CryptoRng` to be accepted by the ledger, and anyone who knows the seed knows every byte.
+pub struct StreamRng {
+    seed: [u8; 32],
+    counter: u64,
+    block: [u8; 32],
+    used: usize,
+    /// The size of each request, in order: what the ledger asked for.
+    pub requests: Vec<usize>,
+}
+
+impl StreamRng {
+    pub fn new(seed: [u8; 32]) -> Self {
+        StreamRng {
+            seed,
+            counter: 0,
+            block: [0; 32],
+            used: 32,
+            requests: Vec::new(),
+        }
+    }
+
+    fn take(&mut self, dest: &mut [u8]) {
+        self.requests.push(dest.len());
+        for byte in dest.iter_mut() {
+            if self.used == self.block.len() {
+                let mut hash = Sha256::new();
+                hash.update(self.seed);
+                hash.update(self.counter.to_le_bytes());
+                self.block = hash.finalize().into();
+                self.counter += 1;
+                self.used = 0;
+            }
+            *byte = self.block[self.used];
+            self.used += 1;
+        }
+    }
+}
+
+impl RngCore for StreamRng {
+    fn next_u32(&mut self) -> u32 {
+        let mut bytes = [0u8; 4];
+        self.take(&mut bytes);
+        u32::from_le_bytes(bytes)
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        let mut bytes = [0u8; 8];
+        self.take(&mut bytes);
+        u64::from_le_bytes(bytes)
+    }
+
+    fn fill_bytes(&mut self, dest: &mut [u8]) {
+        self.take(dest);
+    }
+
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand::Error> {
+        self.take(dest);
+        Ok(())
+    }
+}
+
+impl CryptoRng for StreamRng {}
+
+fn hex_list(value: &Value, name: &str) -> Result<Vec<Vec<u8>>, PsError> {
+    value[name]
+        .as_array()
+        .ok_or_else(|| failed(format!("the input has no list {name}")))?
+        .iter()
+        .map(|v| {
+            v.as_str()
+                .and_then(|s| hex::decode(s).ok())
+                .ok_or_else(|| failed(format!("{name} holds a value that is not hex")))
+        })
+        .collect()
+}
+
+fn dust_parameters(value: &Value) -> Result<DustParameters, PsError> {
+    Ok(DustParameters {
+        night_dust_ratio: number(value, "nightDustRatio")?,
+        generation_decay_rate: number(value, "generationDecayRate")? as u32,
+        dust_grace_period_seconds: number(value, "dustGracePeriodSeconds")?,
+    })
+}
+
+/// The shielded side of a transfer input: the coins at `positions`, in that order, from the input's coins.
+pub fn shielded_spend(input: &Value, positions: &[u64]) -> Result<ShieldedSpend, PsError> {
+    let shielded = &input["shielded"];
+    let all = shielded["coins"]
+        .as_array()
+        .ok_or_else(|| failed("the input has no coins"))?;
+    let mut coins = Vec::new();
+    for position in positions {
+        let coin = all
+            .iter()
+            .find(|c| c["position"].as_u64() == Some(*position))
+            .ok_or_else(|| failed(format!("the input has no coin at position {position}")))?;
+        coins.push(SpendableCoin {
+            coin: ShieldedCoin {
+                nonce: bytes(coin, "nonce")?,
+                token_type: bytes(coin, "type")?,
+                value: text(coin, "value")?.into(),
+            },
+            position: *position,
+            siblings: hex_list(coin, "siblings")?,
+        });
+    }
+    Ok(ShieldedSpend {
+        coins,
+        root: bytes(shielded, "root")?,
+        height: number(shielded, "height")?,
+    })
+}
+
+/// The Dust coin of a transfer input.
+pub fn dust_fee(input: &Value) -> Result<DustFee, PsError> {
+    let dust = &input["dust"];
+    let coin = &dust["coin"];
+    let generation = &dust["generationInfo"];
+    Ok(DustFee {
+        coin: QualifiedDustOutput {
+            initial_value: text(coin, "initialValue")?.into(),
+            owner: bytes(coin, "owner")?,
+            nonce: bytes(coin, "nonce")?,
+            seq: number(coin, "seq")? as u32,
+            ctime: number(coin, "ctime")?,
+            backing_night: bytes(coin, "backingNight")?,
+            mt_index: number(coin, "mtIndex")?,
+        },
+        generation_info: DustGenerationInfo {
+            value: text(generation, "value")?.into(),
+            owner: bytes(generation, "owner")?,
+            nonce: bytes(generation, "nonce")?,
+            dtime: generation["dtime"].as_u64(),
+        },
+        generation_index: number(dust, "generationIndex")?,
+        commitment_siblings: hex_list(dust, "commitmentSiblings")?,
+        generation_siblings: hex_list(dust, "generationSiblings")?,
+        commitment_root: bytes(dust, "commitmentRoot")?,
+        generation_root: bytes(dust, "generationRoot")?,
+        height: number(dust, "height")?,
+        block_time: number(dust, "blockTime")?,
+        parameters: dust_parameters(&dust["parameters"])?,
+    })
+}
+
+/// A case's request.
+pub fn transfer_request(case: &Value) -> Result<TransferRequest, PsError> {
+    let request = &case["request"];
+    Ok(TransferRequest {
+        token_type: bytes(request, "type")?,
+        amount: text(request, "amount")?.into(),
+        to: text(request, "to")?.into(),
+    })
+}
+
+/// The positions of a case's coins.
+pub fn case_coins(case: &Value) -> Result<Vec<u64>, PsError> {
+    case["coins"]
+        .as_array()
+        .ok_or_else(|| failed("a case has no coins"))?
+        .iter()
+        .map(|p| p.as_u64().ok_or_else(|| failed("a coin's position is not a number")))
+        .collect()
+}
+
+/// A case's transfer, its randomness from `rng`.
+pub fn draft_case<R: rand::Rng + CryptoRng>(
+    input: &Value,
+    case: &Value,
+    rng: &mut R,
+) -> Result<TransferDraft, PsError> {
+    let keys = WalletKeys::from_secret(text(input, "secret")?.into())?;
+    draft_transfer_with(
+        &keys,
+        &shielded_spend(input, &case_coins(case)?)?,
+        &dust_fee(input)?,
+        text(input, "network")?,
+        &transfer_request(case)?,
+        &bytes(input, "ledgerParameters")?,
+        number(input, "now")?,
+        rng,
+    )
+}
+
+/// A draft as the web wallet's reference writes it.
+pub fn draft_json(draft: &TransferDraft) -> Value {
+    let r = &draft.review;
+    json!({
+        "transaction": to_hex(&draft.transaction),
+        "review": {
+            "tokenType": to_hex(&r.token_type),
+            "amount": r.amount,
+            "to": r.to,
+            "inputs": r.inputs.iter().map(|i| json!({
+                "position": i.position,
+                "value": i.value,
+                "nullifier": to_hex(&i.nullifier),
+            })).collect::<Vec<_>>(),
+            "paymentCommitment": to_hex(&r.payment_commitment),
+            "change": r.change,
+            "changeCommitment": r.change_commitment.as_ref().map(|c| to_hex(c)),
+            "rootHeight": r.root_height,
+            "root": to_hex(&r.root),
+            "fee": r.fee,
+            "feeRounds": r.fee_rounds,
+            "feeChain": r.fee_chain,
+            "dustHeight": r.dust_height,
+            "dustTime": r.dust_time,
+            "goodUntil": r.good_until,
+            "ttl": r.ttl,
+        },
+    })
+}
+
+/// Each case of `input` drafted with its seed's stream: `{ "cases": [{ transaction, review }] }`.
+pub fn transfer_view(input: &Value) -> Result<Value, PsError> {
+    let mut cases = Vec::new();
+    for case in input["cases"].as_array().into_iter().flatten() {
+        let seed = crate::bytes32(&bytes(case, "seed")?, "a case's seed")?;
+        let draft = draft_case(input, case, &mut StreamRng::new(seed))?;
+        cases.push(draft_json(&draft));
+    }
+    Ok(json!({ "cases": cases }))
+}

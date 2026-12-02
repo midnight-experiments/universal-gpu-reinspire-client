@@ -32,7 +32,7 @@ From `examples/private-shielded-sync/` on the branch `poc-dust-sync` of `midnigh
 
 | Here | There | Changed |
 |---|---|---|
-| `scan/kernel/` | `kernel/`: `Cargo.toml`, `Cargo.lock`, `build.sh`, `src/`, `pss-kernel.wasm`, `pss-kernel.wasm.sha256` | No |
+| `scan/kernel/` | `kernel/`: `Cargo.toml`, `Cargo.lock`, `build.sh`, `src/`, `pss-kernel.wasm`, `pss-kernel.wasm.sha256` | `src/lib.rs`: the exports are unmangled on wasm32 only (`cfg_attr`), so a native library that links the kernel has no global `scan`, `alloc`, … ; no line moved, and `build.sh --check` rebuilds the committed WebAssembly byte for byte |
 | `scan/webgpu/device.ts`, `field.ts`, `scan-wgsl.ts`, `scan.ts`, `scanner.ts` | `gpu/`, the same names | No |
 | `scan/webgpu/poseidon-constants.json` | `test/fixtures/poseidon-constants.json` | No |
 | `scan/web/secret-key.ts` | `kernel/secret-key.ts` | No |
@@ -41,6 +41,20 @@ From `examples/private-shielded-sync/` on the branch `poc-dust-sync` of `midnigh
 `scan/webgpu/self-test.ts` is a known scan made from the vectors of UmbraDB's client documents (commit `ea2d629b`,
 `test/private-sync/vectors/commitments-file/`): a commitments file of 15 entries, a wallet's secret and the entries
 that are its.
+
+## The iOS library's test vectors: UmbraDB, commit `a7bcd41e`
+
+From `test/private-sync/vectors/` of `midnightntwrk/umbradb` at `a7bcd41e01bb09620d0d320d8707024945befea7` (Apache-2.0),
+copied unchanged by `scripts/vendor-umbradb-vectors.sh`, which reads them from the commit itself and writes the commit
+into `mobile/tests/vectors/COMMIT`.
+
+| Here | There | Changed |
+|---|---|---|
+| `mobile/tests/vectors/<folder>/*.json` | `test/private-sync/vectors/<folder>/*.json`, for the folders `commitments-file`, `read-record`, `first-coins`, `poseidon`, `output-ciphertext`, `merkle-path`, `shielded-path`, `dust-commitment-path`, `dust-generation-path` | No |
+
+`mobile/tests/web-wallet-reference.json` is not copied: it holds test secrets (fixed patterns) and the values the web
+wallet (`umbra-web-client` at `912f19c`: `keysFromSecret`, `addressesOf` and `@midnightntwrk/ledger-v9` 1.0.1) gives
+for them, written in Node by the cross-check of the iOS wallet's plan.
 
 ## Upstream
 

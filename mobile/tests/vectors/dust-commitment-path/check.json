@@ -1,0 +1,234 @@
+{
+  "about": "The wallet's check of its four Dust chains (A, B, C, D) in the tests' chain, through the group table of paths. The walk needs no call: from each chain's first coin, every spend entry after a coin's position whose 4 bytes are the coin's nullifier's opens a branch, the coin that spend would have made derived and walked on in turn. Every coin reached, each chain's first coin with them, is read in one padded call (calls: one list), and a coin passes when its group's slot holds the commitment the wallet derived (all 32 bytes); a chain ends at the coin reached through coins that passed from which no coin passed. headWalk: at height 13 with its spend entries; the coins 200 and 773 (from another owner's entries sharing A's and A2's 4 bytes) and 422 (sharing C's, a coin never spent) fail, the chains end at A2 (523), B2 (774), C (90) and D (771). pastLeaves: the paths of height 8 (422 leaves) with the spend entries of height 13: the coins at or past 422 are not read, not checkable yet. reads gives each position read, its group and slot, and the 32 bytes the slot held.",
+  "profile": "ipir-sp-1",
+  "headWalk": {
+    "height": 13,
+    "leaves": 775,
+    "spendsHeight": 13,
+    "calls": [
+      [
+        10,
+        200,
+        261,
+        523,
+        773,
+        50,
+        524,
+        774,
+        90,
+        422,
+        771
+      ]
+    ],
+    "reads": [
+      {
+        "position": 10,
+        "group": 0,
+        "slot": 10,
+        "held": "f01a3fbab90d4ee879b3a7fe19a809ace1ab770855e6a286319cabcccd91be70"
+      },
+      {
+        "position": 200,
+        "group": 0,
+        "slot": 200,
+        "held": "07e57d57be1651b091cfb2e6d4ba070911b2eb909e5deacc15ad84b59150ba1b"
+      },
+      {
+        "position": 261,
+        "group": 1,
+        "slot": 5,
+        "held": "540814187d25bee69472bb4bf11900f7ebe7f257c03a61dd5db427ee8a804219"
+      },
+      {
+        "position": 523,
+        "group": 2,
+        "slot": 11,
+        "held": "01d42241658395254327fe0424fd43acbbe0fdd6039cca7a04c5775091ec3728"
+      },
+      {
+        "position": 773,
+        "group": 3,
+        "slot": 5,
+        "held": "81e2eee387a78a28611298ef3d1cb535d0cf916111469a11b082668a96f00b30"
+      },
+      {
+        "position": 50,
+        "group": 0,
+        "slot": 50,
+        "held": "e3755f89ab90c27e4b3bf968c04219d9f8dbcc932dbc433d79bf3dfc525b5459"
+      },
+      {
+        "position": 524,
+        "group": 2,
+        "slot": 12,
+        "held": "8bc9ffd87cdf2134e7e583eb8e5c65c53da28250ee1440c1505b5705629a776e"
+      },
+      {
+        "position": 774,
+        "group": 3,
+        "slot": 6,
+        "held": "8991b3df7616123bd4254c8bf0c3cc6f0896c2a43079dac3be001040bf9c5e59"
+      },
+      {
+        "position": 90,
+        "group": 0,
+        "slot": 90,
+        "held": "9b4e8c27a122e7b1012504c1c8a887f8b216da37455986181cc063e1411a6e14"
+      },
+      {
+        "position": 422,
+        "group": 1,
+        "slot": 166,
+        "held": "89caba96a3c29dc555d399c3ca76c7b40f435db3ed7e909045bb5965cc39c735"
+      },
+      {
+        "position": 771,
+        "group": 3,
+        "slot": 3,
+        "held": "1a29b7a9431983f213d9f1ec1ebf392ee2f8a0a7f1cf5dfb5453d4306f890957"
+      }
+    ],
+    "chains": [
+      {
+        "name": "A",
+        "first": 10,
+        "steps": [
+          261,
+          523
+        ],
+        "dropped": [
+          200,
+          773
+        ],
+        "status": "checked",
+        "position": 523,
+        "commitment": "01d42241658395254327fe0424fd43acbbe0fdd6039cca7a04c5775091ec3728",
+        "group": 2,
+        "slot": 11
+      },
+      {
+        "name": "B",
+        "first": 50,
+        "steps": [
+          524,
+          774
+        ],
+        "dropped": [],
+        "status": "checked",
+        "position": 774,
+        "commitment": "8991b3df7616123bd4254c8bf0c3cc6f0896c2a43079dac3be001040bf9c5e59",
+        "group": 3,
+        "slot": 6
+      },
+      {
+        "name": "C",
+        "first": 90,
+        "steps": [],
+        "dropped": [
+          422
+        ],
+        "status": "checked",
+        "position": 90,
+        "commitment": "9b4e8c27a122e7b1012504c1c8a887f8b216da37455986181cc063e1411a6e14",
+        "group": 0,
+        "slot": 90
+      },
+      {
+        "name": "D",
+        "first": 771,
+        "steps": [],
+        "dropped": [],
+        "status": "checked",
+        "position": 771,
+        "commitment": "1a29b7a9431983f213d9f1ec1ebf392ee2f8a0a7f1cf5dfb5453d4306f890957",
+        "group": 3,
+        "slot": 3
+      }
+    ]
+  },
+  "pastLeaves": {
+    "height": 8,
+    "leaves": 422,
+    "spendsHeight": 13,
+    "calls": [
+      [
+        10,
+        200,
+        261,
+        50,
+        90
+      ]
+    ],
+    "reads": [
+      {
+        "position": 10,
+        "group": 0,
+        "slot": 10,
+        "held": "f01a3fbab90d4ee879b3a7fe19a809ace1ab770855e6a286319cabcccd91be70"
+      },
+      {
+        "position": 200,
+        "group": 0,
+        "slot": 200,
+        "held": "07e57d57be1651b091cfb2e6d4ba070911b2eb909e5deacc15ad84b59150ba1b"
+      },
+      {
+        "position": 261,
+        "group": 1,
+        "slot": 5,
+        "held": "540814187d25bee69472bb4bf11900f7ebe7f257c03a61dd5db427ee8a804219"
+      },
+      {
+        "position": 50,
+        "group": 0,
+        "slot": 50,
+        "held": "e3755f89ab90c27e4b3bf968c04219d9f8dbcc932dbc433d79bf3dfc525b5459"
+      },
+      {
+        "position": 90,
+        "group": 0,
+        "slot": 90,
+        "held": "9b4e8c27a122e7b1012504c1c8a887f8b216da37455986181cc063e1411a6e14"
+      }
+    ],
+    "chains": [
+      {
+        "name": "A",
+        "first": 10,
+        "steps": [
+          261
+        ],
+        "dropped": [
+          200
+        ],
+        "status": "not-checkable",
+        "position": 261,
+        "commitment": "540814187d25bee69472bb4bf11900f7ebe7f257c03a61dd5db427ee8a804219",
+        "group": 1,
+        "slot": 5
+      },
+      {
+        "name": "B",
+        "first": 50,
+        "steps": [],
+        "dropped": [],
+        "status": "not-checkable",
+        "position": 50,
+        "commitment": "e3755f89ab90c27e4b3bf968c04219d9f8dbcc932dbc433d79bf3dfc525b5459",
+        "group": 0,
+        "slot": 50
+      },
+      {
+        "name": "C",
+        "first": 90,
+        "steps": [],
+        "dropped": [],
+        "status": "not-checkable",
+        "position": 90,
+        "commitment": "9b4e8c27a122e7b1012504c1c8a887f8b216da37455986181cc063e1411a6e14",
+        "group": 0,
+        "slot": 90
+      }
+    ]
+  }
+}
