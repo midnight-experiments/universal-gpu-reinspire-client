@@ -14,12 +14,18 @@
 //!   the ledger parameters, the time) and the transfers asked for, each with the seed of the randomness the ledger
 //!   draws (`StreamRng`); the view is each transfer's unproved transaction and review. The transactions are made from
 //!   made-up keys only, so they are not secrets.
+//! - **Unshielded transfers** (`unshielded_view`): `unshielded-check` prints it, and `tests/unshielded.rs` compares it
+//!   with the web wallet's, made by `tests/node/unshielded-reference.mts` into `tests/unshielded/reference.json`. The
+//!   input is the same kind of synthetic chain's public data, with the wallet's unshielded outputs in place of its
+//!   coins; the view is each transfer's unproved transaction and review.
 
 use crate::transfer::draft_transfer_with;
+use crate::unshielded::draft_unshielded_transfer_with;
 use crate::{
     DustFee, DustGenerationInfo, DustParameters, PsError, QualifiedDustOutput, ShieldedCoin, ShieldedSpend,
-    SpendableCoin, TransferDraft, TransferRequest, WalletKeys, coin_commitment, coin_nullifier, dust_commitment,
-    dust_first_nonce, dust_generation_value, dust_nullifier, failed, successor_dust_utxo, to_hex, updated_value,
+    SpendableCoin, SpendableOutput, TransferDraft, TransferRequest, UnshieldedSpend, UnshieldedTransferDraft,
+    WalletKeys, coin_commitment, coin_nullifier, dust_commitment, dust_first_nonce, dust_generation_value,
+    dust_nullifier, failed, successor_dust_utxo, to_hex, updated_value,
 };
 use rand::{CryptoRng, RngCore};
 use serde_json::{Map, Value, json};
@@ -387,6 +393,90 @@ pub fn transfer_view(input: &Value) -> Result<Value, PsError> {
         let seed = crate::bytes32(&bytes(case, "seed")?, "a case's seed")?;
         let draft = draft_case(input, case, &mut StreamRng::new(seed))?;
         cases.push(draft_json(&draft));
+    }
+    Ok(json!({ "cases": cases }))
+}
+
+/// The unshielded side of an unshielded transfer input for a transfer of `token_type`: the input's outputs of that type,
+/// in their order, as the web wallet's `spendable(type)` gives them, and their height.
+pub fn unshielded_spend(input: &Value, token_type: &[u8]) -> Result<UnshieldedSpend, PsError> {
+    let unshielded = &input["unshielded"];
+    let outputs = unshielded["outputs"]
+        .as_array()
+        .ok_or_else(|| failed("the input has no unshielded outputs"))?
+        .iter()
+        .map(|output| {
+            Ok(SpendableOutput {
+                intent_hash: bytes(output, "intentHash")?,
+                output_no: u32::try_from(number(output, "outputNo")?)
+                    .map_err(|_| failed("an output number does not fit in 32 bits"))?,
+                token_type: bytes(output, "type")?,
+                value: text(output, "value")?.into(),
+                height: number(output, "height")?,
+            })
+        })
+        .filter(|output| !matches!(output, Ok(o) if o.token_type != token_type))
+        .collect::<Result<Vec<_>, PsError>>()?;
+    Ok(UnshieldedSpend {
+        outputs,
+        height: number(unshielded, "height")?,
+    })
+}
+
+/// A case's unshielded transfer, its randomness from `rng`.
+pub fn draft_unshielded_case<R: rand::Rng + CryptoRng>(
+    input: &Value,
+    case: &Value,
+    rng: &mut R,
+) -> Result<UnshieldedTransferDraft, PsError> {
+    let keys = WalletKeys::from_secret(text(input, "secret")?.into())?;
+    let request = transfer_request(case)?;
+    draft_unshielded_transfer_with(
+        &keys,
+        &unshielded_spend(input, &request.token_type)?,
+        &dust_fee(input)?,
+        text(input, "network")?,
+        &request,
+        &bytes(input, "ledgerParameters")?,
+        number(input, "now")?,
+        rng,
+    )
+}
+
+/// An unshielded draft as the web wallet's reference writes it.
+pub fn unshielded_draft_json(draft: &UnshieldedTransferDraft) -> Value {
+    let r = &draft.review;
+    json!({
+        "transaction": to_hex(&draft.transaction),
+        "review": {
+            "tokenType": to_hex(&r.token_type),
+            "amount": r.amount,
+            "to": r.to,
+            "outputs": r.outputs.iter().map(|o| json!({
+                "intentHash": to_hex(&o.intent_hash),
+                "outputNo": o.output_no,
+                "value": o.value,
+            })).collect::<Vec<_>>(),
+            "change": r.change,
+            "syncedHeight": r.synced_height,
+            "fee": r.fee,
+            "feeRounds": r.fee_rounds,
+            "feeChain": r.fee_chain,
+            "dustHeight": r.dust_height,
+            "dustTime": r.dust_time,
+            "goodUntil": r.good_until,
+            "ttl": r.ttl,
+        },
+    })
+}
+
+/// Each case of an unshielded transfer input drafted with its seed's stream: `{ "cases": [{ transaction, review }] }`.
+pub fn unshielded_view(input: &Value) -> Result<Value, PsError> {
+    let mut cases = Vec::new();
+    for case in input["cases"].as_array().into_iter().flatten() {
+        let seed = crate::bytes32(&bytes(case, "seed")?, "a case's seed")?;
+        let draft = draft_unshielded_case(input, case, &mut StreamRng::new(seed))?;
+        cases.push(unshielded_draft_json(&draft));
     }
     Ok(json!({ "cases": cases }))
 }

@@ -2866,6 +2866,7 @@ dependencies = [
  "midnight-base-crypto",
  "midnight-coin-structure",
  "midnight-ledger-v9",
+ "midnight-onchain-runtime",
  "midnight-serialize",
  "midnight-storage",
  "midnight-transient-crypto 3.1.0",
