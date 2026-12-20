@@ -81,6 +81,10 @@ check = ["dep:serde_json", "dep:hex"]
 # `midnight-zk-stdlib` 2.4.0) are in it through the ledger already, which names both versions of `midnight-zkir`
 # itself (its `test-utilities`).
 prover = ["dep:zkir", "dep:zkir_v3", "dep:rayon", "dep:futures", "dep:threadpool"]
+# `ProofServerRequests` (src/prove_server.rs): a transfer's proofs made at a proof server, as the web wallet asks for
+# them: the bodies of its `/prove` requests and the binding of the proofs it answers. The Android wallet's (its external
+# proof server); the iOS build leaves it out. It adds no crate.
+proof-server = ["prover"]
 # `prove-bench`, the measuring binary of `prove` (the process's memory and the load through `libc`).
 bench = ["prover", "dep:libc"]
 

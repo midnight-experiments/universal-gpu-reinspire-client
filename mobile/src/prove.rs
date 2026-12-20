@@ -240,6 +240,12 @@ impl SecretBytes {
         buffer.zeroize();
         read
     }
+
+    /// The bytes, for this library's other readers of a secret (`prove_server.rs`).
+    #[cfg(feature = "proof-server")]
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.0
+    }
 }
 
 // SAFETY: the same wire form as `Vec<u8>`'s `Lift` (uniffi_core 0.29.5, `ffi_converter_impls.rs`), which the Swift
