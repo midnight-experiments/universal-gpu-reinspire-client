@@ -7,8 +7,11 @@
 //! - the scan of the commitments file and the pads of a ciphertext (`scan`, `pads`): `scan.rs`, over the scan kernel;
 //! - the ledger's functions the sync needs (`coinCommitment`, `coinNullifier`, the five Dust functions, the tree
 //!   hashes): `ledger.rs`;
-//! - the unproved transaction of a shielded transfer with its Dust fee (`draftTransfer`), and a proved transaction's
-//!   hash (`transactionHash`): `transfer.rs`;
+//! - the unproved transaction of a shielded transfer with its Dust fee (`draftTransfer`), a proved transaction's hash
+//!   (`transactionHash`), and the wallet's check of a proved transaction before it goes to the node
+//!   (`checkWellFormed`): `transfer.rs`;
+//! - the unproved transaction of an unshielded transfer, signed with the wallet's Night key, with its Dust fee
+//!   (`draftUnshieldedTransfer`): `unshielded.rs`;
 //! - with the feature `prover`, the ledger's own prover (`provingMaterialFiles`, `ProvingMaterial`, `prove`): `prove.rs`.
 //!
 //! Conventions of every function: bytes are `Vec<u8>` (`Data` in Swift); a field element (a Dust public key, a Dust
@@ -21,15 +24,22 @@ uniffi::setup_scaffolding!();
 #[path = "../../uniffi/src/pir.rs"]
 mod pir;
 
+mod balance;
 #[cfg(feature = "check")]
 pub mod check;
+#[cfg(feature = "prover")]
+mod circuits;
 mod keys;
 mod ledger;
 #[cfg(feature = "prover")]
 mod prove;
 mod scan;
 mod transfer;
+mod unshielded;
 
+pub use balance::*;
+#[cfg(feature = "prover")]
+pub use circuits::*;
 pub use keys::*;
 pub use ledger::*;
 pub use pir::*;
@@ -37,6 +47,7 @@ pub use pir::*;
 pub use prove::*;
 pub use scan::*;
 pub use transfer::*;
+pub use unshielded::*;
 
 use transient_crypto::curve::Fr;
 

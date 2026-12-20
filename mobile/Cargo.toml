@@ -4,7 +4,10 @@
 #   the keys         src/keys.rs: a wallet's keys from a mnemonic or a Zswap seed, held behind a handle
 #   the scan         src/scan.rs: the scan kernel (../scan/kernel, `pss-kernel`) built natively
 #   the ledger       src/ledger.rs: the coin and Dust functions and the tree hashes, from `midnight-ledger-v9`
-#   the transfer     src/transfer.rs: the unproved transaction of a shielded transfer with its Dust fee
+#   the transfer     src/transfer.rs: the unproved transaction of a shielded transfer with its Dust fee, a proved
+#                    transaction's hash, and the wallet's check of a proved transaction before it goes to the node
+#   the unshielded   src/unshielded.rs: the unproved transaction of an unshielded transfer, signed with the wallet's
+#                    Night key, with its Dust fee
 #   the prover       src/prove.rs (feature `prover`): the ledger's own prover, called natively, and `prove-bench`
 #
 # A workspace of its own, as `scan/` is: the ledger's crates need Rust 1.95 or later (`rust-toolchain.toml` here names
@@ -49,20 +52,35 @@ path = "src/bin/transfer-check.rs"
 required-features = ["check"]
 
 [[bin]]
+name = "unshielded-check"
+path = "src/bin/unshielded-check.rs"
+required-features = ["check"]
+
+[[bin]]
+name = "circuit-check"
+path = "src/bin/circuit-check.rs"
+required-features = ["check", "prover"]
+
+[[bin]]
 name = "prove-bench"
 path = "src/bin/prove-bench.rs"
 required-features = ["bench"]
 
 [features]
 bindgen = ["uniffi/cli"]
-# `wallet-check` and `transfer-check`, the test binaries of the cross-checks against the web wallet in Node.
+# `wallet-check`, `transfer-check` and `unshielded-check`, the test binaries of the cross-checks against the web wallet
+# in Node.
 check = ["dep:serde_json", "dep:hex"]
 # `prove` and `ProvingMaterial` (src/prove.rs): the ledger's own prover, called natively, the proving material handed in
-# as bytes, the size of the prover's thread pools an argument. It adds no crate to `Cargo.lock`: the prover's crates
-# (`midnight-zkir` 2.2.0, `midnight-proofs`, `midnight-circuits`, `midnight-zk-stdlib`, `midnight-curves`, `blst`) are
-# already in the build through the ledger's proof verification; it takes `midnight-zkir` (its `LocalProvingProvider`),
-# `rayon` (the pool), `futures` (to wait for the ledger's `prove`) and `threadpool` (`blst`'s pool) directly.
-prover = ["dep:zkir", "dep:rayon", "dep:futures", "dep:threadpool"]
+# as bytes, the size of the prover's thread pools an argument. The prover's crates (`midnight-zkir` 2.2.0,
+# `midnight-proofs`, `midnight-circuits`, `midnight-zk-stdlib`, `midnight-curves`, `blst`) are already in the build
+# through the ledger's proof verification; it takes `midnight-zkir` (its `LocalProvingProvider`), `rayon` (the pool),
+# `futures` (to wait for the ledger's `prove`) and `threadpool` (`blst`'s pool) directly. A dApp's circuits
+# (src/circuits.rs) add `midnight-zkir` 3.2.1, the ZKIR v3 prover, which adds three crates to `Cargo.lock`: itself,
+# `sha3` 0.11.0 and `keccak` 0.2.2. Its other crates (`midnight-circuits` 7.3.0, `midnight-proofs` 0.8,
+# `midnight-zk-stdlib` 2.4.0) are in it through the ledger already, which names both versions of `midnight-zkir`
+# itself (its `test-utilities`).
+prover = ["dep:zkir", "dep:zkir_v3", "dep:rayon", "dep:futures", "dep:threadpool"]
 # `prove-bench`, the measuring binary of `prove` (the process's memory and the load through `libc`).
 bench = ["prover", "dep:libc"]
 
@@ -72,7 +90,7 @@ pss-kernel = { path = "../scan/kernel" }
 # The ledger release of the prover's package `@midnightntwrk/ledger-v9` 1.0.2 (tag `ledger-9.1.0.2`), so the bytes this
 # library builds are the bytes the prover reads, and its lower crates at the versions it and the scan kernel take. From
 # 1.0.1 (the web wallet's package) only contract-call partitioning changed, with `transient-crypto` 3.1.0 and
-# `midnight-storage` 3.1.0; nothing a shielded transfer, a Dust spend or their serialization uses.
+# `midnight-storage` 3.1.0; nothing a shielded or unshielded transfer, a Dust spend or their serialization uses.
 ledger = { package = "midnight-ledger-v9", version = "=1.0.2" }
 zswap = { package = "midnight-zswap", version = "=9.0.1" }
 transient-crypto = { package = "midnight-transient-crypto", version = "=3.1.0" }
@@ -93,6 +111,7 @@ serde_json = { version = "1", optional = true }
 hex = { version = "0.4", optional = true }
 # The prover (feature `prover`), at the versions the lock already holds.
 zkir = { package = "midnight-zkir", version = "=2.2.0", optional = true }
+zkir_v3 = { package = "midnight-zkir", version = "=3.2.1", optional = true }
 rayon = { version = "1.11", optional = true }
 futures = { version = "0.3", optional = true }
 threadpool = { version = "=1.8.1", optional = true }
@@ -103,6 +122,9 @@ libc = { version = "0.2", optional = true }
 ps-client-mobile = { path = ".", features = ["check"] }
 serde_json = "1"
 hex = "0.4"
+# The block context a synthetic state applies a proved transaction in (`tests/unshielded.rs`), at the version the
+# ledger takes.
+onchain-runtime = { package = "midnight-onchain-runtime", version = "=4.0.1" }
 
 # `blst`'s thread pool made settable (`vendor/threadpool/ORIGIN.md`), for `prove`'s thread count. With no call to its
 # `set_default_pool_threads`, the pool is the crates.io crate's: one thread per CPU.
