@@ -9,7 +9,9 @@
 //!   hashes): `ledger.rs`;
 //! - the unproved transaction of a shielded transfer with its Dust fee (`draftTransfer`), and a proved transaction's
 //!   hash (`transactionHash`): `transfer.rs`;
-//! - with the feature `prover`, the ledger's own prover (`provingMaterialFiles`, `ProvingMaterial`, `prove`): `prove.rs`.
+//! - with the feature `prover`, the ledger's own prover (`provingMaterialFiles`, `ProvingMaterial`, `prove`): `prove.rs`;
+//!   and a transfer's proofs at a proof server, the bodies of its requests and the binding of its proofs
+//!   (`ProofServerRequests`): `prove_server.rs`.
 //!
 //! Conventions of every function: bytes are `Vec<u8>` (`Data` in Swift); a field element (a Dust public key, a Dust
 //! nonce, commitment or nullifier, a tree node) is its 32 bytes little-endian, as the web wallet's `bigIntToLe(x, 32)`;
@@ -27,6 +29,8 @@ mod keys;
 mod ledger;
 #[cfg(feature = "prover")]
 mod prove;
+#[cfg(feature = "proof-server")]
+mod prove_server;
 mod scan;
 mod transfer;
 
@@ -35,6 +39,8 @@ pub use ledger::*;
 pub use pir::*;
 #[cfg(feature = "prover")]
 pub use prove::*;
+#[cfg(feature = "proof-server")]
+pub use prove_server::*;
 pub use scan::*;
 pub use transfer::*;
 
