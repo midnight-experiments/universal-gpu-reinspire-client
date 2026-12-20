@@ -480,3 +480,57 @@ pub fn unshielded_view(input: &Value) -> Result<Value, PsError> {
     }
     Ok(json!({ "cases": cases }))
 }
+
+/// The ledger's verdict on a dApp's contract calls (`circuit-check verify`, `tests/circuits.rs`): a blank state of
+/// `network` takes `deploy`, then each of `calls` is checked well formed against it, its contract proof verified
+/// against the verifier key the deploy stored. Balancing is not enforced (a test wallet pays no fee); everything else
+/// is (`WellFormedStrictness::default()`). The ledger is this library's own, built with proof verification (its default
+/// features); the ledger's npm package is built without it, so its `wellFormed` takes any contract proof. Each
+/// transaction is a proved, bound one, as submitted; `seconds` is the block time, seconds since 1970. Gives, for each
+/// call, nothing when the ledger takes it, or its refusal.
+pub fn contract_call_verdicts(
+    network: &str,
+    deploy: &[u8],
+    calls: &[Vec<u8>],
+    seconds: u64,
+) -> Result<Vec<Option<String>>, PsError> {
+    use base_crypto::time::Timestamp;
+    use ledger::semantics::{TransactionContext, TransactionResult};
+    use ledger::structure::{LedgerState, ProofMarker, Signature, Transaction};
+    use ledger::verify::WellFormedStrictness;
+    use storage::db::InMemoryDB;
+    use transient_crypto::commitment::PureGeneratorPedersen;
+    type Proved = Transaction<Signature, ProofMarker, PureGeneratorPedersen, InMemoryDB>;
+
+    let read = |bytes: &[u8]| {
+        serialize::tagged_deserialize::<Proved>(&mut &bytes[..])
+            .map_err(|e| failed(format!("not a proved, bound transaction: {e}")))
+    };
+    let tblock = Timestamp::from_secs(seconds);
+    let mut strictness = WellFormedStrictness::default();
+    strictness.enforce_balancing = false;
+    let blank = LedgerState::<InMemoryDB>::new(network);
+    let deployed = read(deploy)?
+        .well_formed(&blank, strictness, tblock)
+        .map_err(|e| failed(format!("the deploy is not well formed: {e:?}")))?;
+    let mut context = TransactionContext {
+        ref_state: blank.clone(),
+        block_context: Default::default(),
+        whitelist: None,
+    };
+    context.block_context.tblock = tblock;
+    context.block_context.last_block_time = Timestamp::from_secs(seconds.saturating_sub(6));
+    let (state, result) = blank.apply(&deployed, &context);
+    if !matches!(result, TransactionResult::Success(_)) {
+        return Err(failed(format!("the deploy did not apply: {result:?}")));
+    }
+    calls
+        .iter()
+        .map(|call| {
+            Ok(read(call)?
+                .well_formed(&state, strictness, tblock)
+                .err()
+                .map(|e| format!("{e:?}")))
+        })
+        .collect()
+}

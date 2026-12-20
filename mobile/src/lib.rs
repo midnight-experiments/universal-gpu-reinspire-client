@@ -24,8 +24,11 @@ uniffi::setup_scaffolding!();
 #[path = "../../uniffi/src/pir.rs"]
 mod pir;
 
+mod balance;
 #[cfg(feature = "check")]
 pub mod check;
+#[cfg(feature = "prover")]
+mod circuits;
 mod keys;
 mod ledger;
 #[cfg(feature = "prover")]
@@ -34,6 +37,9 @@ mod scan;
 mod transfer;
 mod unshielded;
 
+pub use balance::*;
+#[cfg(feature = "prover")]
+pub use circuits::*;
 pub use keys::*;
 pub use ledger::*;
 pub use pir::*;

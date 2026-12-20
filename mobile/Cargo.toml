@@ -57,6 +57,11 @@ path = "src/bin/unshielded-check.rs"
 required-features = ["check"]
 
 [[bin]]
+name = "circuit-check"
+path = "src/bin/circuit-check.rs"
+required-features = ["check", "prover"]
+
+[[bin]]
 name = "prove-bench"
 path = "src/bin/prove-bench.rs"
 required-features = ["bench"]
@@ -67,11 +72,15 @@ bindgen = ["uniffi/cli"]
 # in Node.
 check = ["dep:serde_json", "dep:hex"]
 # `prove` and `ProvingMaterial` (src/prove.rs): the ledger's own prover, called natively, the proving material handed in
-# as bytes, the size of the prover's thread pools an argument. It adds no crate to `Cargo.lock`: the prover's crates
-# (`midnight-zkir` 2.2.0, `midnight-proofs`, `midnight-circuits`, `midnight-zk-stdlib`, `midnight-curves`, `blst`) are
-# already in the build through the ledger's proof verification; it takes `midnight-zkir` (its `LocalProvingProvider`),
-# `rayon` (the pool), `futures` (to wait for the ledger's `prove`) and `threadpool` (`blst`'s pool) directly.
-prover = ["dep:zkir", "dep:rayon", "dep:futures", "dep:threadpool"]
+# as bytes, the size of the prover's thread pools an argument. The prover's crates (`midnight-zkir` 2.2.0,
+# `midnight-proofs`, `midnight-circuits`, `midnight-zk-stdlib`, `midnight-curves`, `blst`) are already in the build
+# through the ledger's proof verification; it takes `midnight-zkir` (its `LocalProvingProvider`), `rayon` (the pool),
+# `futures` (to wait for the ledger's `prove`) and `threadpool` (`blst`'s pool) directly. A dApp's circuits
+# (src/circuits.rs) add `midnight-zkir` 3.2.1, the ZKIR v3 prover, which adds three crates to `Cargo.lock`: itself,
+# `sha3` 0.11.0 and `keccak` 0.2.2. Its other crates (`midnight-circuits` 7.3.0, `midnight-proofs` 0.8,
+# `midnight-zk-stdlib` 2.4.0) are in it through the ledger already, which names both versions of `midnight-zkir`
+# itself (its `test-utilities`).
+prover = ["dep:zkir", "dep:zkir_v3", "dep:rayon", "dep:futures", "dep:threadpool"]
 # `prove-bench`, the measuring binary of `prove` (the process's memory and the load through `libc`).
 bench = ["prover", "dep:libc"]
 
@@ -102,6 +111,7 @@ serde_json = { version = "1", optional = true }
 hex = { version = "0.4", optional = true }
 # The prover (feature `prover`), at the versions the lock already holds.
 zkir = { package = "midnight-zkir", version = "=2.2.0", optional = true }
+zkir_v3 = { package = "midnight-zkir", version = "=3.2.1", optional = true }
 rayon = { version = "1.11", optional = true }
 futures = { version = "0.3", optional = true }
 threadpool = { version = "=1.8.1", optional = true }

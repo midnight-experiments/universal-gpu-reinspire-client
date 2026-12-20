@@ -53,10 +53,10 @@ const TREE_DEPTH: usize = 32;
 /// How long the transfer's intent stays valid, as the web wallet's `INTENT_TTL_MS`: 30 minutes.
 pub(crate) const INTENT_TTL_SECONDS: u64 = 30 * 60;
 /// Blocks of fee-price rise the fee allows for, as the web wallet's `FEE_BLOCKS_MARGIN` (the wallet SDK's default).
-const FEE_BLOCKS_MARGIN: usize = 5;
+pub(crate) const FEE_BLOCKS_MARGIN: usize = 5;
 /// The time a transfer is given before its Dust spend's declared time is too old for the chain: a minute in hand for
 /// the proofs and the block, as `draftTransfer`.
-const DUST_TIME_IN_HAND_SECONDS: u64 = 60;
+pub(crate) const DUST_TIME_IN_HAND_SECONDS: u64 = 60;
 /// The Zswap offer's segment and the fee intent's segment, as the web wallet's `0` and `{ tag: "specific", value: 1 }`.
 const OFFER_SEGMENT: u16 = 0;
 const FEE_SEGMENT: u16 = 1;
@@ -564,14 +564,14 @@ pub(crate) fn pay_fee<R: Rng + CryptoRng + ?Sized>(
 }
 
 /// The coin that pays, with what it is worth at the declared time, as the web wallet's `FeeChain`.
-struct FeeChain {
+pub(crate) struct FeeChain {
     coin: ledger::dust::QualifiedDustOutput,
     value: u128,
     ctime: Timestamp,
 }
 
 /// As `feeChains` takes a chain: a coin of this wallet made before the declared time, and its value then.
-fn fee_chain(keys: &WalletKeys, dust: &DustFee) -> Result<FeeChain, PsError> {
+pub(crate) fn fee_chain(keys: &WalletKeys, dust: &DustFee) -> Result<FeeChain, PsError> {
     let owner = keys
         .dust_public_key()
         .ok_or_else(|| failed("the wallet holds no Dust key"))?;
@@ -593,7 +593,7 @@ fn fee_chain(keys: &WalletKeys, dust: &DustFee) -> Result<FeeChain, PsError> {
 
 /// `dustLocalState(ledger, keys, wallet, chain)`: the one-use local state that holds the coin and its Night record,
 /// each between the updates its path gives, whose roots must be the Dust sync's.
-fn dust_local_state(keys: &WalletKeys, dust: &DustFee) -> Result<DustLocalState<InMemoryDB>, PsError> {
+pub(crate) fn dust_local_state(keys: &WalletKeys, dust: &DustFee) -> Result<DustLocalState<InMemoryDB>, PsError> {
     let secret = keys.dust()?;
     let coin = qualified(&dust.coin)?;
     let mut local = DustLocalState::<InMemoryDB>::new(parameters(&dust.parameters)?);
@@ -669,38 +669,52 @@ pub(crate) struct PaidTransaction {
     pub(crate) rounds: u32,
 }
 
-/// `payFeeWithDust(ledger, keys, { network, base, local, from, ttl, parameters, segment })`: `base` with its fee paid
-/// by the coin, in an intent of its own at `segment` whose Dust actions, dated at the declared time, spend it.
+/// The unproved intent that pays a fee, as the web wallet's `FeeIntent`: the transaction holding it alone, the fee
+/// paid (specks) and the rounds it took.
+pub(crate) struct FeeIntent {
+    pub(crate) balancing: UnprovenTransaction,
+    pub(crate) fee: u128,
+    pub(crate) rounds: u32,
+}
+
+/// Why a fee intent was not made: the Dust coin holds less than the fee (the web wallet's `DustTooLow`), or another
+/// failure.
+pub(crate) enum FeeIntentError {
+    DustTooLow(String),
+    Failed(PsError),
+}
+
+/// `dustFeeIntent(ledger, keys, { network, local, from, ttl, segment, price })`: an intent at `segment`, valid until
+/// `ttl`, whose Dust actions, dated at the declared time, spend the coin for a fee raised in up to six rounds until it
+/// covers `price` of the transaction holding the intent alone (the caller prices the whole the intent joins).
 #[allow(clippy::too_many_arguments)]
-fn pay_fee_with_dust<R: Rng + CryptoRng + ?Sized>(
+pub(crate) fn dust_fee_intent<R: Rng + CryptoRng + ?Sized>(
     keys: &WalletKeys,
     network_id: &str,
-    base: &UnprovenTransaction,
     local: &DustLocalState<InMemoryDB>,
     from: &FeeChain,
     ttl: u64,
-    parameters: &LedgerParameters,
     segment: u16,
+    mut price: impl FnMut(&UnprovenTransaction) -> Result<u128, PsError>,
     rng: &mut R,
-) -> Result<PaidTransaction, PsError> {
-    let secret = keys.dust()?;
-    let erased_base = base.erase_proofs();
+) -> Result<FeeIntent, FeeIntentError> {
+    let secret = keys.dust().map_err(FeeIntentError::Failed)?;
     let mut v_fee: u128 = 0;
     for round in 1..=6 {
         if v_fee > from.value {
-            return Err(failed(format!(
+            return Err(FeeIntentError::DustTooLow(format!(
                 "the fee, {v_fee} specks, is more than the Dust coin holds at the declared time ({})",
                 from.value
             )));
         }
-        let (_, spend) = local
-            .spend(secret, &from.coin, v_fee, from.ctime)
-            .map_err(|e| match e {
+        let (_, spend) = local.spend(secret, &from.coin, v_fee, from.ctime).map_err(|e| {
+            FeeIntentError::Failed(match e {
                 ledger::dust::DustSpendError::NotEnoughDust { available, required } => failed(format!(
                     "the Dust coin holds {available} specks at the declared time, less than the fee's {required}"
                 )),
                 _ => failed("the Dust coin cannot be spent"),
-            })?;
+            })
+        })?;
         let mut intent = Intent::<Signature, ProofPreimageMarker, PedersenRandomness, InMemoryDB>::new(
             rng,
             None,
@@ -722,24 +736,56 @@ fn pay_fee_with_dust<R: Rng + CryptoRng + ?Sized>(
             None,
             storage::storage::HashMap::new(),
         );
-        let fee = erased_base
-            .merge(&balancing.erase_proofs())
-            .map_err(|_| failed("the fee's intent does not merge"))?
-            .fees_with_margin(parameters, FEE_BLOCKS_MARGIN)
-            .map_err(|e| failed(format!("the fee cannot be computed: {e:?}")))?;
+        let fee = price(&balancing).map_err(FeeIntentError::Failed)?;
         if v_fee >= fee {
-            let transaction = base
-                .merge(&balancing)
-                .map_err(|_| failed("the fee's intent does not merge"))?;
-            return Ok(PaidTransaction {
-                transaction,
+            return Ok(FeeIntent {
+                balancing,
                 fee: v_fee,
                 rounds: round,
             });
         }
         v_fee = fee;
     }
-    Err(failed("the Dust fee did not settle in six rounds"))
+    Err(FeeIntentError::Failed(failed(
+        "the Dust fee did not settle in six rounds",
+    )))
+}
+
+/// `payFeeWithDust(ledger, keys, { network, base, local, from, ttl, parameters, segment })`: `base` with its fee paid
+/// by the coin, in an intent of its own at `segment` (`dust_fee_intent`), priced on the proof-erased merge, as the
+/// wallet SDK prices an unproven transaction.
+#[allow(clippy::too_many_arguments)]
+fn pay_fee_with_dust<R: Rng + CryptoRng + ?Sized>(
+    keys: &WalletKeys,
+    network_id: &str,
+    base: &UnprovenTransaction,
+    local: &DustLocalState<InMemoryDB>,
+    from: &FeeChain,
+    ttl: u64,
+    parameters: &LedgerParameters,
+    segment: u16,
+    rng: &mut R,
+) -> Result<PaidTransaction, PsError> {
+    let erased_base = base.erase_proofs();
+    let price = |balancing: &UnprovenTransaction| {
+        erased_base
+            .merge(&balancing.erase_proofs())
+            .map_err(|_| failed("the fee's intent does not merge"))?
+            .fees_with_margin(parameters, FEE_BLOCKS_MARGIN)
+            .map_err(|e| failed(format!("the fee cannot be computed: {e:?}")))
+    };
+    let paid = dust_fee_intent(keys, network_id, local, from, ttl, segment, price, rng).map_err(|e| match e {
+        FeeIntentError::DustTooLow(reason) => failed(reason),
+        FeeIntentError::Failed(e) => e,
+    })?;
+    let transaction = base
+        .merge(&paid.balancing)
+        .map_err(|_| failed("the fee's intent does not merge"))?;
+    Ok(PaidTransaction {
+        transaction,
+        fee: paid.fee,
+        rounds: paid.rounds,
+    })
 }
 
 /// A proved, signed and bound transaction (bytes of a `Transaction<Signature, ProofMarker, PureGeneratorPedersen>`, as
