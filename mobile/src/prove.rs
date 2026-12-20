@@ -43,14 +43,68 @@ use zeroize::{Zeroize, Zeroizing};
 
 type Unproven = Transaction<Signature, ProofPreimageMarker, PedersenRandomness, InMemoryDB>;
 type Proved = Transaction<Signature, ProofMarker, PureGeneratorPedersen, InMemoryDB>;
+type ProvedUnbound = Transaction<Signature, ProofMarker, PedersenRandomness, InMemoryDB>;
 
 /// The most threads `prove` takes.
 const MAX_THREADS: u32 = 256;
 
-/// The public parameters the Zswap and Dust circuits need (k = 13 for a Dust spend and a Zswap signature, 14 for a
-/// Zswap output, 15 for a Zswap spend), with their SHA-256 as `midnight-base-crypto` 1.1.1 gives them
-/// (`src/data_provider.rs`, `EXPECTED_DATA`).
+/// The public parameters for circuits of up to 2^0 to 2^15 rows, with their SHA-256 as `midnight-base-crypto` 1.1.1
+/// gives them (`src/data_provider.rs`, `EXPECTED_DATA`). The Zswap and Dust circuits need k = 13 (a Dust spend and a
+/// Zswap signature), 14 (a Zswap output) and 15 (a Zswap spend); a dApp's circuit (`circuits.rs`) needs its own k, up
+/// to the limit of 15.
 const PARAMETERS: &[(&str, &str)] = &[
+    (
+        "bls_midnight_2p0",
+        "59b30b3114a34ccbbfb599376e178fb8d9b3366cae2174c2f1da20e75847f823",
+    ),
+    (
+        "bls_midnight_2p1",
+        "bbe04fe3c70d0c138447cb086b4baddc30cb8bb2a004114bc02e6f739516280e",
+    ),
+    (
+        "bls_midnight_2p2",
+        "80e15568fa1a0117db893239be7fa5e34a6bcc3a8c3bfa7709534b9cb88eb6c1",
+    ),
+    (
+        "bls_midnight_2p3",
+        "4be827a6472193df80d8f08b4b25a85baef436fdd1965d89b6af89f4ec4e99e2",
+    ),
+    (
+        "bls_midnight_2p4",
+        "232f401fad10c7ddf8828d2aa4c85c6506c5da09795998cecaeb9f75fc8f6ada",
+    ),
+    (
+        "bls_midnight_2p5",
+        "0a1c9229f315fc1868ff25f668fb83aec4d09f4f23a706b5197c692c619d72c6",
+    ),
+    (
+        "bls_midnight_2p6",
+        "cf2ad6be7d0fedf5bec2aaa35f6be4aca33053d74268fdf5aa54fcb2891ea6df",
+    ),
+    (
+        "bls_midnight_2p7",
+        "e82ae890c080188355f37feaffe91372584cd810615082d9143d4dec0453fd9d",
+    ),
+    (
+        "bls_midnight_2p8",
+        "909b707551eaaea79828e883cde6fc46ab15986c3b1d791bed462c9e2805c933",
+    ),
+    (
+        "bls_midnight_2p9",
+        "b9009f1098bcefffec3c461ab3a5e3a17f7e5599f0f08c70fcdc55a89227bcbd",
+    ),
+    (
+        "bls_midnight_2p10",
+        "46b2290933cbed4c378889e4ba971f1a92888331ffb09466acd4ff61a1e2cb42",
+    ),
+    (
+        "bls_midnight_2p11",
+        "9901589d7956ff58be0d85569b2f455b77b58c3758026ffb5bbe4807000b96d1",
+    ),
+    (
+        "bls_midnight_2p12",
+        "ef08eb3fcf62df8f72c515cffa027e681808b530cb016eea104115545ef6d5c8",
+    ),
     (
         "bls_midnight_2p13",
         "d3324910969c4cc54143b8045b649e5c3a4bd5fb7b8f85fe1b770f640ce1c803",
@@ -64,6 +118,12 @@ const PARAMETERS: &[(&str, &str)] = &[
         "724c7c3d779148bb113c7ee9c034b2f27db16e6bdf315fde90105a9bad00b1de",
     ),
 ];
+
+/// The size in bytes of the parameters for 2^k rows as the data provider serves them: 192 bytes a row and 388 more
+/// (each file checked from 2^5 to 2^19 on 2026-12-19).
+pub(crate) fn parameters_size(k: u8) -> u64 {
+    (192u64 << k) + 388
+}
 
 /// The files a shielded transfer with its Dust fee needs, by the ledger's list (`zswap` or `dust`, the file under the
 /// ledger's generation) or a parameters' name, with their sizes in bytes as the data provider
@@ -132,6 +192,27 @@ pub fn proving_material_files() -> Vec<ExpectedMaterialFile> {
             }
         })
         .collect()
+}
+
+/// The public parameters for circuits of up to 2^`rows` rows, as an app downloads them when a dApp's circuit needs them
+/// (`circuits.rs`): their name, the SHA-256 the ledger expects, their size. Refused above the limit on a dApp circuit's
+/// rows (`MAX_CIRCUIT_ROWS`).
+#[uniffi::export]
+pub fn parameters_file(rows: u8) -> Result<ExpectedMaterialFile, PsError> {
+    if rows > crate::circuits::MAX_CIRCUIT_ROWS {
+        return Err(failed(format!(
+            "a circuit of 2^{rows} rows is above the wallet's limit of 2^{}",
+            crate::circuits::MAX_CIRCUIT_ROWS
+        )));
+    }
+    let name = format!("bls_midnight_2p{rows}");
+    let sha256 = expected_sha256(&name).ok_or_else(|| failed(format!("the ledger lists no {name}")))?;
+    Ok(ExpectedMaterialFile {
+        name,
+        sha256: to_hex(&sha256),
+        size: parameters_size(rows),
+        what: format!("public parameters for circuits of up to 2^{rows} rows"),
+    })
 }
 
 /// The unproved transaction's bytes as `prove` receives them from Swift: UniFFI's buffer is zeroed as soon as the bytes
@@ -259,20 +340,48 @@ impl ProvingMaterial {
     }
 }
 
+impl ProvingMaterial {
+    /// A copy of the file `name`, when held.
+    pub(crate) fn file(&self, name: &str) -> Option<Vec<u8>> {
+        self.files.get(name).cloned()
+    }
+}
+
 /// The key resolver and parameter provider of one `prove` call, over the material: the ledger's key locations
 /// (`midnight/zswap/spend`, `midnight/zswap/output`, `midnight/zswap/sign`, `midnight/dust/spend`) to the files of the
 /// same names as the ledger's own resolvers (`ZswapResolver`, `DustResolver`) read. It notes what it was asked for and
 /// did not hold, for the refusal's reason, and keeps the parameters it has read for the rest of the call.
-struct MaterialResolver<'a> {
+pub(crate) struct MaterialResolver<'a> {
     material: &'a ProvingMaterial,
     missing: Mutex<BTreeSet<String>>,
     parameters: Mutex<HashMap<u8, ParamsProver>>,
 }
 
+impl<'a> MaterialResolver<'a> {
+    pub(crate) fn new(material: &'a ProvingMaterial) -> Self {
+        Self {
+            material,
+            missing: Mutex::new(BTreeSet::new()),
+            parameters: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Why a proof failed: the files it was asked for and did not hold, or none.
+    pub(crate) fn lacking(&self) -> Option<String> {
+        let missing = self.missing.lock().expect("not poisoned");
+        if missing.is_empty() {
+            None
+        } else {
+            let names: Vec<&str> = missing.iter().map(String::as_str).collect();
+            Some(format!("the proving material lacks {}", names.join(", ")))
+        }
+    }
+}
+
 impl MaterialResolver<'_> {
     /// The data provider's file root for a key location, read from the ledger's own list of files
     /// (`zswap/<generation>/spend`, …), so the generation is the ledger's.
-    fn file_root(location: &str) -> Option<String> {
+    pub(crate) fn file_root(location: &str) -> Option<String> {
         let (list, circuit) = match location {
             "midnight/zswap/spend" => (zswap::ZSWAP_EXPECTED_FILES, "spend"),
             "midnight/zswap/output" => (zswap::ZSWAP_EXPECTED_FILES, "output"),
@@ -332,6 +441,50 @@ impl ParamsProverProvider for MaterialResolver<'_> {
     }
 }
 
+/// The proofs of an unproved transaction, made by the ledger's own prover on a pool of `threads` threads, before the
+/// binding: what `prove` binds and `proveUnsealed` hands back. The bytes are zeroed once the ledger has read them.
+fn prove_unbound(unproven: SecretBytes, material: &ProvingMaterial, threads: u32) -> Result<ProvedUnbound, PsError> {
+    if !(1..=MAX_THREADS).contains(&threads) {
+        return Err(failed(format!(
+            "threads must be between 1 and {MAX_THREADS}, got {threads}"
+        )));
+    }
+    let transaction: Unproven =
+        tagged_deserialize(&mut &unproven.0[..]).map_err(|_| failed("the bytes are not an unproved transaction"))?;
+    drop(unproven);
+    let resolver = MaterialResolver::new(material);
+    let proved = with_threads(threads, || {
+        futures::executor::block_on(async {
+            let provider = zkir::LocalProvingProvider {
+                rng: OsRng,
+                params: &resolver,
+                resolver: &resolver,
+            };
+            transaction
+                .prove(provider, &INITIAL_TRANSACTION_COST_MODEL.runtime_cost_model)
+                .await
+        })
+    })?;
+    proved.map_err(|_| {
+        failed(
+            resolver
+                .lacking()
+                .unwrap_or_else(|| "the prover could not prove the transaction".into()),
+        )
+    })
+}
+
+/// Runs `work` inside a `rayon` pool of `threads` threads, with `blst`'s pool set to the same size.
+pub(crate) fn with_threads<T: Send>(threads: u32, work: impl FnOnce() -> T + Send) -> Result<T, PsError> {
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads as usize)
+        .thread_name(|i| format!("prover-{i}"))
+        .build()
+        .map_err(|_| failed("the prover's threads could not be started"))?;
+    threadpool::set_default_pool_threads(threads as usize);
+    Ok(pool.install(work))
+}
+
 /// Proves an unproved transaction (bytes of a `Transaction<Signature, ProofPreimageMarker, PedersenRandomness>`, as
 /// the ledger package's `UnprovenTransaction.serialize()` and `draftTransfer` give them) and binds it: the bytes of the
 /// proved, bound transaction, as `tx.prove(…).bind().serialize()` gives them, ready to submit. `threads` (1 to 256) is
@@ -344,52 +497,22 @@ impl ParamsProverProvider for MaterialResolver<'_> {
 /// every refusal (`SecretBytes`).
 #[uniffi::export]
 pub fn prove(unproven: SecretBytes, material: Arc<ProvingMaterial>, threads: u32) -> Result<Vec<u8>, PsError> {
-    if !(1..=MAX_THREADS).contains(&threads) {
-        return Err(failed(format!(
-            "threads must be between 1 and {MAX_THREADS}, got {threads}"
-        )));
-    }
-    let transaction: Unproven =
-        tagged_deserialize(&mut &unproven.0[..]).map_err(|_| failed("the bytes are not an unproved transaction"))?;
-    drop(unproven);
-    let resolver = MaterialResolver {
-        material: &material,
-        missing: Mutex::new(BTreeSet::new()),
-        parameters: Mutex::new(HashMap::new()),
-    };
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(threads as usize)
-        .thread_name(|i| format!("prover-{i}"))
-        .build()
-        .map_err(|_| failed("the prover's threads could not be started"))?;
-    threadpool::set_default_pool_threads(threads as usize);
-    let proved = pool.install(|| {
-        futures::executor::block_on(async {
-            let provider = zkir::LocalProvingProvider {
-                rng: OsRng,
-                params: &resolver,
-                resolver: &resolver,
-            };
-            transaction
-                .prove(provider, &INITIAL_TRANSACTION_COST_MODEL.runtime_cost_model)
-                .await
-        })
-    });
-    let proved = match proved {
-        Ok(proved) => proved,
-        Err(_) => {
-            let missing = resolver.missing.lock().expect("not poisoned");
-            return Err(if missing.is_empty() {
-                failed("the prover could not prove the transaction")
-            } else {
-                let names: Vec<&str> = missing.iter().map(String::as_str).collect();
-                failed(format!("the proving material lacks {}", names.join(", ")))
-            });
-        }
-    };
+    let proved = prove_unbound(unproven, &material, threads)?;
     let bound: Proved = proved.seal(OsRng);
     let mut bytes = Vec::new();
     tagged_serialize(&bound, &mut bytes).map_err(|_| failed("the proved transaction could not be serialized"))?;
+    Ok(bytes)
+}
+
+/// Proves an unproved transaction as `prove` does, and does not bind it: the bytes of the proved, unbound transaction
+/// (`Transaction<Signature, ProofMarker, PedersenRandomness>`, as the ledger package's `tx.prove(…).serialize()` gives
+/// them), which `sealBalance` merges with a dApp's before the whole is bound. The wallet's part of a dApp's
+/// transaction (spec 00099, Part 4): its Dust fee intent, proved with the wallet's own material. Refused as `prove`.
+#[uniffi::export]
+pub fn prove_unsealed(unproven: SecretBytes, material: Arc<ProvingMaterial>, threads: u32) -> Result<Vec<u8>, PsError> {
+    let proved = prove_unbound(unproven, &material, threads)?;
+    let mut bytes = Vec::new();
+    tagged_serialize(&proved, &mut bytes).map_err(|_| failed("the proved transaction could not be serialized"))?;
     Ok(bytes)
 }
 

@@ -4,17 +4,19 @@
 //!    BIP-39 English phrase of 12 to 24 words; its BIP-39 seed has no passphrase;
 //! 2. the wallet SDK's HD derivation (`WalletSeeds.fromMasterSeed`): BIP-32 over secp256k1 at `m/44'/2400'/0'/role/0`,
 //!    role 3 the Zswap seed, role 2 the Dust seed, role 0 the Night seed;
-//! 3. the ledger's `ZswapSecretKeys.fromSeed` and `DustSecretKey.fromSeed`, and the unshielded address
-//!    `addressFromKey(signatureVerifyingKey(nightSeed))` (Schnorr), the signing key not kept.
+//! 3. the ledger's `ZswapSecretKeys.fromSeed` and `DustSecretKey.fromSeed`, and the Night signing key: the Night seed
+//!    itself, a BIP-340 (Schnorr) key, as `signingKeyFromBip340`; the unshielded address is
+//!    `addressFromKey(signatureVerifyingKey(nightSeed))`.
 //!
-//! A 32-byte Zswap seed in hex is taken too: shielded only, no Dust key and no unshielded address.
+//! A 32-byte Zswap seed in hex is taken too: shielded only, no Dust key, no Night key and no unshielded address.
 //!
 //! `WalletKeys` keeps the secret keys inside Rust: Swift holds a handle and passes it to the functions that need a
 //! secret (`scan`, `pads`, `coinNullifier`, `dustNullifier`, `successorDustUtxo`, `draftTransfer`, whose unproved
-//! transaction carries the coin and Dust secret keys to the prover; see `transfer.rs`). One secret is given out:
-//! `gpu_scan_secret`, the scan's scalar, for a scan on the GPU (see there). The Zswap and Dust secret keys and the
-//! scan's secret are zeroed when the handle is dropped; the seeds, the mnemonic's words and the BIP-32 keys of the
-//! derivation are zeroed as soon as the keys are made. Copies the compiler makes on the stack are not reached.
+//! transaction carries the coin and Dust secret keys to the prover, see `transfer.rs`; `draftUnshieldedTransfer`, which
+//! signs with the Night key, see `unshielded.rs`). One secret is given out: `gpu_scan_secret`, the scan's scalar, for a
+//! scan on the GPU (see there). The Zswap and Dust secret keys, the Night signing key and the scan's secret are zeroed
+//! when the handle is dropped; the seeds, the mnemonic's words and the BIP-32 keys of the derivation are zeroed as soon
+//! as the keys are made. Copies the compiler makes on the stack are not reached.
 
 use crate::{PsError, bytes32, failed, to_hex};
 use base_crypto::signatures::SigningKey;
@@ -44,6 +46,9 @@ pub struct WalletKeys {
     /// The encryption secret key's scalar, 32 bytes little-endian: the secret the scan and the pads take.
     scan_secret: Zeroizing<[u8; 32]>,
     dust: Option<DustSecretKey>,
+    /// The Night signing key, whose verifying key gives the unshielded address: what signs an unshielded spend.
+    /// `k256`'s Schnorr key zeroes its scalar when dropped.
+    night: Option<SigningKey>,
     coin_public_key: [u8; 32],
     encryption_public_key: [u8; 32],
     dust_public_key: Option<[u8; 32]>,
@@ -188,13 +193,17 @@ impl WalletKeys {
             bytes32(&DustPublicKey::from(key.clone()).0.as_le_bytes(), "the Dust public key")
         });
         let dust_public_key = dust_public_key.transpose()?;
-        let unshielded_address = night_seed.map(unshielded_address_of).transpose()?;
+        let night = night_seed
+            .map(|seed| SigningKey::from_bytes(seed).map_err(|_| failed("the Night seed is not a signing key")))
+            .transpose()?;
+        let unshielded_address = night.as_ref().map(|key| UserAddress::from(key.verifying_key()).0.0);
         let coin_public_key = zswap.coin_public_key().0.0;
         let wallet_id = wallet_id_of(&coin_public_key, &encryption_public_key, dust_public_key.as_ref());
         Ok(WalletKeys {
             zswap,
             scan_secret,
             dust,
+            night,
             coin_public_key,
             encryption_public_key,
             dust_public_key,
@@ -216,6 +225,16 @@ impl WalletKeys {
         self.dust
             .as_ref()
             .ok_or_else(|| failed("this wallet has no Dust key (it was opened from a Zswap seed)"))
+    }
+
+    /// The Night signing key, with the unshielded address it gives (32 bytes).
+    pub(crate) fn night(&self) -> Result<(&SigningKey, [u8; 32]), PsError> {
+        match (&self.night, self.unshielded_address) {
+            (Some(key), Some(address)) => Ok((key, address)),
+            _ => Err(failed(
+                "this wallet has no unshielded key (it was opened from a Zswap seed)",
+            )),
+        }
     }
 }
 
@@ -279,12 +298,6 @@ fn seed_from_hex(digits: &str) -> Zeroizing<[u8; 32]> {
     seed
 }
 
-/// `addressFromKey(signatureVerifyingKey({ tag: "schnorr", value: nightSeed }))`.
-fn unshielded_address_of(night_seed: &[u8; 32]) -> Result<[u8; 32], PsError> {
-    let key = SigningKey::from_bytes(night_seed).map_err(|_| failed("the Night seed is not a signing key"))?;
-    Ok(UserAddress::from(key.verifying_key()).0.0)
-}
-
 fn wallet_id_of(coin: &[u8; 32], encryption: &[u8; 32], dust: Option<&[u8; 32]>) -> String {
     let dust_hex = dust.map(|key| integer_hex(key)).unwrap_or_default();
     let text = format!("{}/{}/{dust_hex}", to_hex(coin), to_hex(encryption));
@@ -340,8 +353,8 @@ pub(crate) fn scale_compact(le: &[u8; 32]) -> Vec<u8> {
 
 impl Drop for WalletKeys {
     fn drop(&mut self) {
-        // `SecretKeys` and `DustSecretKey` zero themselves when dropped, and `scan_secret` is `Zeroizing`; the public
-        // parts are cleared too, so nothing of the wallet is left behind in the handle's memory.
+        // `SecretKeys`, `DustSecretKey` and the Night `SigningKey` zero themselves when dropped, and `scan_secret` is
+        // `Zeroizing`; the public parts are cleared too, so nothing of the wallet is left behind in the handle's memory.
         self.coin_public_key.zeroize();
         self.encryption_public_key.zeroize();
     }
