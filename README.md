@@ -15,7 +15,7 @@ The wallet's side of UmbraDB's private sync, written once in Rust and built for 
 | Web (browser, Node) | `wasm/`: C-ABI exports, one host import for randomness, no wasm-bindgen | `web/ipir-sp-client.wasm` | [`umbra-web-client`](https://github.com/midnight-experiments/umbra-web-client) |
 | Web, the scan | `scan/`: the kernel's WebAssembly, its wrapper and the WebGPU scan | `web/pss-kernel.wasm`, `web/scan/web/`, `web/scan/webgpu/` | [`umbra-web-client`](https://github.com/midnight-experiments/umbra-web-client) |
 | iOS (and macOS, for command-line tools and `swift test`) | `mobile/`: UniFFI bindings for Swift over the PIR client, the keys, the scan, the ledger's functions and the transfer | `ios/ps_clientFFI.xcframework` (iPhone, simulator, Mac), `ios/ps_client.swift` | [`umbra-ios-client`](https://github.com/midnight-experiments/umbra-ios-client) |
-| Android | `uniffi/`: UniFFI bindings for Kotlin (JNA), the PIR client only | `android/jniLibs/<abi>/libps_client.so`, `android/kotlin/…/ps_client.kt` | [`umbra-android-client`](https://github.com/midnight-experiments/umbra-android-client) |
+| Android | `mobile/`, the same library as iOS's, with the feature `prover`: UniFFI bindings for Kotlin (JNA) | `android/jniLibs/<abi>/libps_client.so` (arm64-v8a, x86_64), `android/kotlin/uniffi/ps_client/ps_client.kt`, `android/host/darwin-aarch64/libps_client.dylib` (for tests on the JVM), `android/rust-commit.txt` | [`umbra-android-client`](https://github.com/midnight-experiments/umbra-android-client) |
 
 The PIR shells are thin: `wasm/src/lib.rs` and `uniffi/src/pir.rs` call `client/` (`ipir-sp-client`), which wraps the
 upstream crates in `vendor/ipir-sp/` (at `791b528`, with the patches of `patches/`). `client/`, `wasm/`, `patches/`
@@ -41,16 +41,17 @@ Swift module is still `ps_clientFFI` and the bindings `ps_client.swift`.
 
 **Changed from the first version of this repository** (the proof of concept's `pss-ipir-core`): a setup took a seed
 and a snapshot digest and depended on the column count; the WebAssembly was `pss-ipir.wasm` and gave out pointers,
-where `ipir-sp-client.wasm` gives opaque handles and checks every draw of randomness. The Android shell still calls
-the earlier constructor and has not been moved to this one; the iOS shell has.
+where `ipir-sp-client.wasm` gives opaque handles and checks every draw of randomness. Both platform shells call the
+constructor below.
 
 ## The API the bindings expose
 
 The Swift names, as UniFFI writes them. Bytes are `Data`; a field element (a Dust public key, a Dust nonce, commitment
 or nullifier, a tree node) is its 32 bytes little-endian, as the web wallet's `bigIntToLe(x, 32)`; a value that can
 pass 2^64 (a coin's value, a Dust value, a fee, a Night value) is a decimal `String`; a time is seconds since 1970 as
-`UInt64`. Every refusal is `PsError.Failed(reason)`, and no reason holds a secret. Android's Kotlin bindings have the
-PIR client only.
+`UInt64`. Every refusal is `PsError.Failed(reason)`, and no reason holds a secret. Android's Kotlin bindings are
+generated from the same library: `ByteArray` for `Data`, `UInt`/`ULong` for the unsigned integers, and
+`PsException.Failed(reason)` for the refusal.
 
 **The PIR client** (`uniffi/src/pir.rs`; iOS and Android)
 
@@ -214,7 +215,9 @@ scripts/test.sh            # cargo fmt --check, the client's tests and vectors, 
 scripts/build-web.sh       # dist/web/: ipir-sp-client.wasm (checked against reference/), the scan kernel and sources
 scripts/build-ios.sh       # dist/ios/: the XCFramework (iPhone, simulator, Mac) and ps_client.swift (needs Xcode)
 scripts/vendor-umbradb-vectors.sh <UmbraDB clone> <commit>   # mobile/tests/vectors/ from that commit
-scripts/build-android.sh   # dist/android/ (needs cargo-ndk and ANDROID_NDK_HOME; NDK r27c used)
+scripts/build-android.sh   # dist/android/: mobile/ for arm64-v8a and x86_64 with the prover, the Kotlin bindings,
+                           # the host library (needs cargo-ndk and ANDROID_NDK_HOME; NDK r27c used; DIST: another
+                           # folder under dist/)
 scripts/build-server.sh    # target/release/ps-server, which the platform round trips answer with
 scan/kernel/build.sh --check   # rebuilds the scan kernel in Docker and compares it with the committed one
 ```
