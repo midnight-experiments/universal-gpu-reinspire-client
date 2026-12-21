@@ -13,8 +13,9 @@
 //! - the unproved transaction of an unshielded transfer, signed with the wallet's Night key, with its Dust fee
 //!   (`draftUnshieldedTransfer`): `unshielded.rs`;
 //! - with the feature `prover`, the ledger's own prover (`provingMaterialFiles`, `ProvingMaterial`, `prove`): `prove.rs`;
-//!   and with `proof-server`, a transfer's proofs at a proof server, the bodies of its requests and the binding of its
-//!   proofs (`ProofServerRequests`): `prove_server.rs`.
+//!   and the proofs of a transfer, and of a dApp's fee and circuits, at a proof server: the bodies of their requests
+//!   and what is made of the answers (`ProofServerRequests`, `circuitCheckBody`, `circuitCheckAnswer`,
+//!   `circuitProveBody`, `circuitProofAnswer`): `prove_server.rs`.
 //!
 //! Conventions of every function: bytes are `Vec<u8>` (`Data` in Swift); a field element (a Dust public key, a Dust
 //! nonce, commitment or nullifier, a tree node) is its 32 bytes little-endian, as the web wallet's `bigIntToLe(x, 32)`;

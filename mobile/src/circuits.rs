@@ -89,7 +89,7 @@ pub fn is_wallet_circuit(key_location: String) -> bool {
 }
 
 /// A ZKIR read by the version its tag names.
-enum Ir {
+pub(crate) enum Ir {
     V2(zkir::IrSource),
     V3(zkir_v3::IrSource),
 }
@@ -143,7 +143,7 @@ fn within(what: &str, location: &str, size: usize, limit: u64) -> Result<(), PsE
 }
 
 /// The preimage a page handed in, read; refused when it names another key location than the call.
-fn read_preimage(bytes: &[u8], key_location: &str) -> Result<ProofPreimage, PsError> {
+pub(crate) fn read_preimage(bytes: &[u8], key_location: &str) -> Result<ProofPreimage, PsError> {
     within("preimage", key_location, bytes.len(), MAX_PREIMAGE_BYTES)?;
     let preimage: ProofPreimage = tagged_deserialize(&mut &bytes[..])
         .map_err(|_| failed("the proof's input is not a serialized proof preimage"))?;
@@ -156,29 +156,54 @@ fn read_preimage(bytes: &[u8], key_location: &str) -> Result<ProofPreimage, PsEr
     Ok(preimage)
 }
 
+/// Refused: key material a page supplied for one of the wallet's own key locations.
+pub(crate) fn no_page_material(key_location: &str, supplied: bool) -> Result<(), PsError> {
+    if supplied {
+        return Err(failed(format!(
+            "{key_location} is one of the wallet's own circuits: its key material is the wallet's"
+        )));
+    }
+    Ok(())
+}
+
+/// The ZKIR a page supplied for a key location of its own, within its limit; refused when it supplied none.
+pub(crate) fn page_ir<'a>(key_location: &str, supplied: Option<&'a [u8]>) -> Result<&'a [u8], PsError> {
+    let ir = supplied.ok_or_else(|| failed(format!("the wallet holds no ZKIR of {key_location}")))?;
+    within("ZKIR", key_location, ir.len(), MAX_IR_BYTES)?;
+    Ok(ir)
+}
+
+/// The prover key and the verifier key a page supplied, within their limits.
+pub(crate) fn keys_within(key_location: &str, circuit: &CircuitMaterial) -> Result<(), PsError> {
+    within(
+        "prover key",
+        key_location,
+        circuit.prover_key.len(),
+        MAX_PROVER_KEY_BYTES,
+    )?;
+    within(
+        "verifier key",
+        key_location,
+        circuit.verifier_key.len(),
+        MAX_VERIFIER_KEY_BYTES,
+    )
+}
+
 /// The ZKIR of a check or a proof: the wallet's own for its own key locations, the page's for any other.
 fn ir_of(key_location: &str, supplied: Option<&[u8]>, material: &ProvingMaterial) -> Result<Vec<u8>, PsError> {
     match MaterialResolver::file_root(key_location) {
         Some(root) => {
-            if supplied.is_some() {
-                return Err(failed(format!(
-                    "{key_location} is one of the wallet's own circuits: its key material is the wallet's"
-                )));
-            }
+            no_page_material(key_location, supplied.is_some())?;
             material
                 .file(&format!("{root}.bzkir"))
                 .ok_or_else(|| failed(format!("the proving material lacks {root}.bzkir")))
         }
-        None => {
-            let ir = supplied.ok_or_else(|| failed(format!("the wallet holds no ZKIR of {key_location}")))?;
-            within("ZKIR", key_location, ir.len(), MAX_IR_BYTES)?;
-            Ok(ir.to_vec())
-        }
+        None => Ok(page_ir(key_location, supplied)?.to_vec()),
     }
 }
 
 /// The ZKIR read, its rows within the limit.
-fn read_ir(bytes: &[u8], key_location: &str) -> Result<Ir, PsError> {
+pub(crate) fn read_ir(bytes: &[u8], key_location: &str) -> Result<Ir, PsError> {
     let ir = Ir::read(bytes, key_location)?;
     let rows = ir.rows();
     if rows > MAX_CIRCUIT_ROWS {
@@ -232,7 +257,7 @@ impl Resolver for Supplied<'_> {
 
 /// A non-negative decimal integer below the field's modulus, as the field element the ledger's package makes of a
 /// `bigint` (`overwriteBindingInput`).
-fn field_of_decimal(text: &str) -> Result<Fr, PsError> {
+pub(crate) fn field_of_decimal(text: &str) -> Result<Fr, PsError> {
     let refuse =
         || failed("overwriteBindingInput is not a field element: a non-negative integer below the field's modulus");
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
@@ -283,18 +308,7 @@ pub fn prove_circuit(
     }
     let own = MaterialResolver::file_root(&key_location).is_some();
     if let Some(supplied) = &circuit {
-        within(
-            "prover key",
-            &key_location,
-            supplied.prover_key.len(),
-            MAX_PROVER_KEY_BYTES,
-        )?;
-        within(
-            "verifier key",
-            &key_location,
-            supplied.verifier_key.len(),
-            MAX_VERIFIER_KEY_BYTES,
-        )?;
+        keys_within(&key_location, supplied)?;
     }
     let ir = read_ir(
         &ir_of(&key_location, circuit.as_ref().map(|c| &c.ir[..]), &material)?,
