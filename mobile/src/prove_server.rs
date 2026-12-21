@@ -17,32 +17,59 @@
 //!   response body, a `ProofVersioned` tagged, or a bare `Proof` tagged, as the ledger package reads it. The proofs are
 //!   not verified here: the node's verdict, asked before a submission, verifies them, as for the prover in the app.
 //!
-//! **The bodies are secrets**: a proof's input holds the coins' secret keys and the Dust secret key, which is why the
-//! server must be the user's own. The bytes handed in are zeroed once read (`SecretBytes`); each body is written once,
-//! into a buffer sized for it first, is held zeroed on drop, and leaves the library one at a time (`body`), written once
-//! into the buffer UniFFI hands the caller, whose copy is the caller's to clear. UniFFI frees that buffer without
-//! zeroing it, as it does every buffer that carries a secret across (the unproved transaction, the words), and the
-//! ledger's own copies of a proof's input are not zeroed either. A refusal's reason holds no byte of a body or of an
-//! answer.
+//! **A dApp's proofs** (spec 00104, Decision 1) go to the same server when Config chooses it, as the web wallet sends
+//! them (`src/prove/circuits.ts`, `serverProver`):
+//!
+//! - **The fee**: its unproved intent (`draftDappFee`'s `balancing`) holds a Dust spend only, so `new` takes it as a
+//!   transfer's, and `unsealed` is `bind` without the final seal: the proved, unbound transaction `sealDappBalance`
+//!   takes, as `proveUnsealed` gives it in the app.
+//! - **A circuit's check**: `circuitCheckBody` makes the body of a `POST /check`, `(ProofPreimageVersioned,
+//!   Option<WrappedIr>)` tagged, as the ledger's `ProofServerProvider::check_request_body` (`midnight-ledger-v9` 1.0.2,
+//!   `src/test_utilities.rs`) and the ledger package's `createCheckPayload` make it: no ZKIR for the wallet's own key
+//!   locations, whose circuits the server holds, the page's for any other. `circuitCheckAnswer` reads the answer, a
+//!   `Vec<Option<u64>>` tagged (`parseCheckResult`): what `checkCircuit` gives.
+//! - **A circuit's proof**: `circuitProveBody` makes the body of a `POST /prove`, `(ProofPreimageVersioned,
+//!   Option<ProvingKeyMaterial>, Option<Fr>)` tagged (`proving_request_body`, `createProvingPayload`): no key material
+//!   for the wallet's own key locations, the page's ZKIR, prover key and verifier key for any other, and the binding
+//!   input as the third element, which the server puts in the preimage. `circuitProofAnswer` reads the answer, a
+//!   `ProofVersioned` tagged (the server tags every proof `V2`, a ZKIR v3 circuit's too) or a bare `Proof` tagged, as
+//!   the tagged `Proof` `proveCircuit` gives; the page's ledger versions it by the circuit's verifier key. It is not
+//!   verified here: the phone holds no parameters when the server proves, and the node verifies the call.
+//! - The page's preimage is read as `checkCircuit` reads it (a tagged `ProofPreimage` of the key location named, within
+//!   its limit) and wrapped as `ProofPreimageVersioned::V2`; its material is checked as `checkCircuit` and
+//!   `proveCircuit` check it, without the wallet's material.
+//!
+//! **The bodies are secrets**: a proof's input holds the coins' secret keys and the Dust secret key, or a page's
+//! private inputs, which is why the server must be the user's own. The bytes handed in are zeroed once read
+//! (`SecretBytes`); each body is written once, into a buffer sized for it first, is held zeroed on drop, and leaves
+//! the library one at a time (`body`, `circuitCheckBody`, `circuitProveBody`), written once into the buffer UniFFI
+//! hands the caller, whose copy is the caller's to clear. UniFFI frees that buffer without zeroing it, as it does every
+//! buffer that carries a secret across (the unproved transaction, the words), and the ledger's own copies of a proof's
+//! input are not zeroed either. A refusal's reason holds no byte of a body or of an answer.
 
-use crate::{PsError, SecretBytes, failed};
+use crate::circuits::{field_of_decimal, keys_within, no_page_material, page_ir, read_ir, read_preimage};
+use crate::prove::MaterialResolver;
+use crate::{CircuitMaterial, PsError, SecretBytes, failed};
 use ledger::structure::{
     INITIAL_TRANSACTION_COST_MODEL, ProofMarker, ProofPreimageMarker, ProofPreimageVersioned, ProofVersioned, Signature,
     Transaction,
 };
 use rand::rngs::OsRng;
-use serialize::{tagged_deserialize, tagged_serialize, tagged_serialized_size};
+use serialize::{Serializable, Tagged, tagged_deserialize, tagged_serialize, tagged_serialized_size};
 use sha2::{Digest, Sha256};
 use std::io;
 use std::sync::{Arc, Mutex};
 use storage::db::InMemoryDB;
 use transient_crypto::commitment::{PedersenRandomness, PureGeneratorPedersen};
 use transient_crypto::curve::Fr;
-use transient_crypto::proofs::{KeyLocation, Proof, ProofPreimage, ProvingKeyMaterial, ProvingProvider, Resolver};
+use transient_crypto::proofs::{
+    KeyLocation, Proof, ProofPreimage, ProvingKeyMaterial, ProvingProvider, Resolver, WrappedIr,
+};
 use uniffi::deps::anyhow;
 use zeroize::Zeroizing;
 
 type Unproven = Transaction<Signature, ProofPreimageMarker, PedersenRandomness, InMemoryDB>;
+type ProvedUnbound = Transaction<Signature, ProofMarker, PedersenRandomness, InMemoryDB>;
 type Proved = Transaction<Signature, ProofMarker, PureGeneratorPedersen, InMemoryDB>;
 
 /// A request's body as it leaves the library: written once into the buffer UniFFI hands out, its own bytes zeroed when
@@ -87,6 +114,14 @@ struct Request {
     digest: [u8; 32],
 }
 
+/// A request's body, tagged: sized first, so it is written once (a vector that grows frees its earlier buffers
+/// unzeroed), and zeroed when dropped.
+fn written<T: Serializable + Tagged>(payload: &T) -> io::Result<Zeroizing<Vec<u8>>> {
+    let mut bytes = Zeroizing::new(Vec::with_capacity(tagged_serialized_size(payload)));
+    tagged_serialize(payload, &mut *bytes)?;
+    Ok(bytes)
+}
+
 /// The body of a proof's request, as the ledger package's `createProvingPayload` makes it with no key material.
 fn body(preimage: &ProofPreimage, overwrite_binding_input: Option<Fr>) -> io::Result<Zeroizing<Vec<u8>>> {
     let payload: (ProofPreimageVersioned, Option<ProvingKeyMaterial>, Option<Fr>) = (
@@ -94,10 +129,7 @@ fn body(preimage: &ProofPreimage, overwrite_binding_input: Option<Fr>) -> io::Re
         None,
         overwrite_binding_input,
     );
-    // Sized first, so it is written once: a vector that grows frees its earlier buffers unzeroed.
-    let mut bytes = Zeroizing::new(Vec::with_capacity(tagged_serialized_size(&payload)));
-    tagged_serialize(&payload, &mut *bytes)?;
-    Ok(bytes)
+    written(&payload)
 }
 
 /// The resolver of the walks' providers: none of the keys, which the server holds.
@@ -197,7 +229,7 @@ fn unproven(bytes: SecretBytes) -> Result<(Unproven, [u8; 32]), PsError> {
     Ok((transaction?, digest))
 }
 
-fn walk<A: Answer>(transaction: &Unproven, answer: A) -> Result<Transaction<Signature, ProofMarker, PedersenRandomness, InMemoryDB>, ()> {
+fn walk<A: Answer>(transaction: &Unproven, answer: A) -> Result<ProvedUnbound, ()> {
     futures::executor::block_on(transaction.prove(Walk(answer), &INITIAL_TRANSACTION_COST_MODEL.runtime_cost_model))
         .map_err(|_| ())
 }
@@ -214,9 +246,9 @@ pub struct ProofServerRequests {
 #[uniffi::export]
 impl ProofServerRequests {
     /// The requests of an unproved transaction (bytes of a `Transaction<Signature, ProofPreimageMarker,
-    /// PedersenRandomness>`, as `draftTransfer` gives them). Refused: bytes that are not an unproved transaction, a
-    /// transaction with a contract call (whose proof input the ledger checks first, at a `/check` this wallet does not
-    /// make). The bytes handed in are zeroed once read.
+    /// PedersenRandomness>`, as `draftTransfer` and `draftDappFee` give them). Refused: bytes that are not an unproved
+    /// transaction, a transaction with a contract call (whose proof input the ledger checks first, at a `/check` made
+    /// for a dApp's circuit alone, `circuitCheckBody`). The bytes handed in are zeroed once read.
     #[uniffi::constructor]
     pub fn new(unproven_transaction: SecretBytes) -> Result<Arc<Self>, PsError> {
         let (transaction, digest) = unproven(unproven_transaction)?;
@@ -249,6 +281,34 @@ impl ProofServerRequests {
     /// answers that is not the count of requests, an answer that is not a proof (named by its key location), a proof
     /// the ledger does not take.
     pub fn bind(&self, unproven_transaction: SecretBytes, answers: Vec<Vec<u8>>) -> Result<Vec<u8>, PsError> {
+        let bound: Proved = self.proved(unproven_transaction, answers)?.seal(OsRng);
+        let mut bytes = Vec::new();
+        tagged_serialize(&bound, &mut bytes).map_err(|_| failed("the proved transaction could not be serialized"))?;
+        Ok(bytes)
+    }
+
+    /// The proved transaction as `bind` makes it, not bound: the bytes of a `Transaction<Signature, ProofMarker,
+    /// PedersenRandomness>`, as `proveUnsealed` gives them in the app, which `sealDappBalance` merges with a dApp's
+    /// transaction before the whole is bound. For a dApp's fee: its unproved intent (`draftDappFee`'s `balancing`), a
+    /// Dust spend, which `new` takes as a transfer's. Refused as `bind`.
+    pub fn unsealed(&self, unproven_transaction: SecretBytes, answers: Vec<Vec<u8>>) -> Result<Vec<u8>, PsError> {
+        let proved = self.proved(unproven_transaction, answers)?;
+        let mut bytes = Vec::new();
+        tagged_serialize(&proved, &mut bytes).map_err(|_| failed("the proved transaction could not be serialized"))?;
+        Ok(bytes)
+    }
+}
+
+impl ProofServerRequests {
+    fn request(&self, index: u32) -> Result<&Request, PsError> {
+        self.requests
+            .get(index as usize)
+            .ok_or_else(|| failed(format!("there is no request {index}: {} were made", self.requests.len())))
+    }
+
+    /// The transaction these requests were made from, each proof the server's answer to its request, before the
+    /// binding: what `bind` binds and `unsealed` hands back.
+    fn proved(&self, unproven_transaction: SecretBytes, answers: Vec<Vec<u8>>) -> Result<ProvedUnbound, PsError> {
         let digest: [u8; 32] = Sha256::digest(unproven_transaction.bytes()).into();
         if digest != self.transaction {
             drop(unproven_transaction);
@@ -276,24 +336,111 @@ impl ProofServerRequests {
         let proved = walk(&transaction, reply.clone());
         let unasked = *reply.unasked.lock().expect("not poisoned");
         let left = reply.proofs.lock().expect("not poisoned").iter().any(Option::is_some);
-        let proved = match proved {
-            Ok(proved) if !left => proved,
-            _ if unasked || left => return Err(failed("the bytes are not the transaction these requests were made from")),
-            _ => return Err(failed("the ledger did not take the proof server's proofs")),
-        };
-        let bound: Proved = proved.seal(OsRng);
-        let mut bytes = Vec::new();
-        tagged_serialize(&bound, &mut bytes).map_err(|_| failed("the proved transaction could not be serialized"))?;
-        Ok(bytes)
+        match proved {
+            Ok(proved) if !left => Ok(proved),
+            _ if unasked || left => Err(failed("the bytes are not the transaction these requests were made from")),
+            _ => Err(failed("the ledger did not take the proof server's proofs")),
+        }
     }
 }
 
-impl ProofServerRequests {
-    fn request(&self, index: u32) -> Result<&Request, PsError> {
-        self.requests
-            .get(index as usize)
-            .ok_or_else(|| failed(format!("there is no request {index}: {} were made", self.requests.len())))
+/// The preimage a page handed in, read as `checkCircuit` reads it; the bytes are zeroed once read.
+fn page_preimage(preimage: SecretBytes, key_location: &str) -> Result<ProofPreimage, PsError> {
+    let read = read_preimage(preimage.bytes(), key_location);
+    drop(preimage);
+    read
+}
+
+/// A body made, or the reason it could not be.
+fn secret_body<T: Serializable + Tagged>(payload: &T) -> Result<SecretBody, PsError> {
+    written(payload).map(SecretBody).map_err(|_| failed("the request could not be serialized"))
+}
+
+/// The body of a check of a dApp's circuit at a proof server (`POST /check`, `application/octet-stream`): the page's
+/// preimage with the ZKIR the server lacks, `(ProofPreimageVersioned, Option<WrappedIr>)` tagged, as the ledger's proof
+/// server reads it. `preimage` is the ledger's tagged `ProofPreimage` the page handed in; `ir` is the ZKIR the page
+/// supplied for `key_location`, and none for the wallet's own key locations, whose circuits the server holds. A secret:
+/// the preimage holds the page's private inputs. The bytes handed in are zeroed once read.
+///
+/// Refused as `checkCircuit` refuses before it reads the wallet's material: a preimage that does not read, names
+/// another key location or is above its limit; a ZKIR supplied for one of the wallet's own key locations, or missing,
+/// above its limit, of neither version or of more rows than the limit for any other.
+#[uniffi::export]
+pub fn circuit_check_body(
+    preimage: SecretBytes,
+    key_location: String,
+    ir: Option<Vec<u8>>,
+) -> Result<SecretBody, PsError> {
+    let preimage = page_preimage(preimage, &key_location)?;
+    let ir = if MaterialResolver::file_root(&key_location).is_some() {
+        no_page_material(&key_location, ir.is_some())?;
+        None
+    } else {
+        read_ir(page_ir(&key_location, ir.as_deref())?, &key_location)?;
+        ir.map(WrappedIr)
+    };
+    let payload: (ProofPreimageVersioned, Option<WrappedIr>) = (ProofPreimageVersioned::V2(Arc::new(preimage)), ir);
+    secret_body(&payload)
+}
+
+/// The proof server's answer to a check (the response body of a `POST /check`: a `Vec<Option<u64>>` tagged), as
+/// `checkCircuit` gives it: for each public-input block of the circuit, none when the preimage holds it, or the number
+/// of zeros it is padded with. Refused: an answer that is not one.
+#[uniffi::export]
+pub fn circuit_check_answer(answer: Vec<u8>) -> Result<Vec<Option<u64>>, PsError> {
+    tagged_deserialize(&mut &answer[..])
+        .map_err(|_| failed("the proof server's answer to a check is not a check's result"))
+}
+
+/// The body of a proof of a dApp's circuit at a proof server (`POST /prove`, `application/octet-stream`): the page's
+/// preimage, the key material the server lacks and the binding input, `(ProofPreimageVersioned,
+/// Option<ProvingKeyMaterial>, Option<Fr>)` tagged, as the ledger's proof server reads it. `preimage` is the ledger's
+/// tagged `ProofPreimage` the page handed in; `overwrite_binding_input` (a decimal integer), when given, is the third
+/// element, which the server puts in the preimage; `circuit` is the page's key material for `key_location`, and none
+/// for the wallet's own key locations, whose circuits the server holds. A secret, as `circuitCheckBody`'s. The bytes
+/// handed in are zeroed once read.
+///
+/// Refused as `proveCircuit` refuses before it reads the wallet's material: as `circuitCheckBody`, and a binding input
+/// that is not a field element, a prover key or verifier key above its limit.
+#[uniffi::export]
+pub fn circuit_prove_body(
+    preimage: SecretBytes,
+    key_location: String,
+    overwrite_binding_input: Option<String>,
+    circuit: Option<CircuitMaterial>,
+) -> Result<SecretBody, PsError> {
+    let preimage = page_preimage(preimage, &key_location)?;
+    let binding = overwrite_binding_input.as_deref().map(field_of_decimal).transpose()?;
+    if let Some(supplied) = &circuit {
+        keys_within(&key_location, supplied)?;
     }
+    let material = if MaterialResolver::file_root(&key_location).is_some() {
+        no_page_material(&key_location, circuit.is_some())?;
+        None
+    } else {
+        read_ir(page_ir(&key_location, circuit.as_ref().map(|c| &c.ir[..]))?, &key_location)?;
+        circuit.map(|c| ProvingKeyMaterial {
+            prover_key: c.prover_key,
+            verifier_key: c.verifier_key,
+            ir_source: c.ir,
+        })
+    };
+    let payload: (ProofPreimageVersioned, Option<ProvingKeyMaterial>, Option<Fr>) =
+        (ProofPreimageVersioned::V2(Arc::new(preimage)), material, binding);
+    secret_body(&payload)
+}
+
+/// The proof in the proof server's answer to a proof of a dApp's circuit (the response body of a `POST /prove`: a
+/// `ProofVersioned` tagged, or a bare `Proof` tagged), as the ledger's tagged `Proof` that `proveCircuit` gives. Not
+/// verified: the phone holds no parameters when the server proves, and the node verifies the call. Refused: an answer
+/// that is not a proof (named by `key_location`).
+#[uniffi::export]
+pub fn circuit_proof_answer(answer: Vec<u8>, key_location: String) -> Result<Vec<u8>, PsError> {
+    let proof =
+        proof(&answer).ok_or_else(|| failed(format!("the proof server's answer for {key_location} is not a proof")))?;
+    let mut bytes = Vec::with_capacity(tagged_serialized_size(&proof));
+    tagged_serialize(&proof, &mut bytes).map_err(|_| failed("the proof could not be serialized"))?;
+    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -429,5 +576,28 @@ mod tests {
         for r in &requests.requests {
             assert_eq!(r.body.capacity(), r.body.len());
         }
+    }
+
+    #[test]
+    fn a_circuits_bodies_are_written_into_buffers_of_their_size() {
+        let file = |name: &str| {
+            std::fs::read(format!("{}/tests/circuits/{name}", env!("CARGO_MANIFEST_DIR"))).expect("a fixture")
+        };
+        let reference: serde_json::Value = serde_json::from_slice(&file("reference.json")).expect("the reference");
+        let calls = reference["calls"].as_array().expect("calls");
+        let call = calls.iter().find(|c| c["kind"] == "prove").expect("a proof");
+        let preimage = hex::decode(call["preimage"].as_str().expect("a preimage")).expect("hex");
+        let location = call["keyLocation"].as_str().expect("a key location").to_string();
+        let check = circuit_check_body(preimage.clone().into(), location.clone(), Some(file("increment.bzkir")))
+            .expect("a body");
+        assert_eq!(check.0.capacity(), check.0.len());
+        let circuit = CircuitMaterial {
+            ir: file("increment.bzkir"),
+            prover_key: file("increment.prover"),
+            verifier_key: file("increment.verifier"),
+        };
+        let binding = call["overwriteBindingInput"].as_str().map(str::to_string);
+        let prove = circuit_prove_body(preimage.into(), location, binding, Some(circuit)).expect("a body");
+        assert_eq!(prove.0.capacity(), prove.0.len());
     }
 }
