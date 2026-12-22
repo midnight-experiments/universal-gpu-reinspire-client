@@ -5,15 +5,18 @@
 // real wallet's, so the unproved transactions it writes are public.
 //
 // 1. **A synthetic chain** (the web wallet's package, 1.0.1, as the ledger's integration tests build theirs): Night
-//    registered to three Dust keys (the wallet's in the middle) and claimed; a day later seven shielded coins given,
+//    registered to four Dust keys (the wallet's second and fourth, the fourth with little Night) and claimed, which
+//    gives the wallet two Dust chains; a day later seven shielded coins given,
 //    four of them to the wallet (three of token A, one of token B) between coins to other keys; one more block. The
 //    trees' leaves come from the events; their roots are checked against the wallet's own local states.
 // 2. **What the wallet's last sync would hold**, from those leaves, through the web wallet's own code: the Zswap and
-//    Dust manifests, the group record, each coin's path (`coinPath`, UmbraDB's `merklePath`), the Dust chain with its
+//    Dust manifests, the group record, each coin's path (`coinPath`, UmbraDB's `merklePath`), each Dust chain with its
 //    first-coin record and its two paths.
 // 3. **The web wallet's transfer** for each case: the steps of `draftTransfer` up to the unproved transaction
 //    (`decodeShieldedAddress`, `chooseCoins`, `spendable`, `shieldedTransfer`, `feeChains`, `dustLocalState`,
-//    `payFeeWithDust`), and `draftTransfer` itself, whose review must give the same figures. The ledger's randomness
+//    `payFeeWithDust`), and `draftTransfer` itself, whose review must give the same figures. The first three cases
+//    give the wallet's sync its larger Dust chain alone; the fourth both, and the fee is more than the smaller holds,
+//    so both pay (spec 00105, F1). The ledger's randomness
 //    is a fixed stream: `crypto.getRandomValues` is replaced by SHA-256(seed ‖ counter) blocks, the stream
 //    `ps_client::check::StreamRng` gives the library, so the bytes can be compared whole.
 // 4. **The library's transfer** (`transfer-check`, given the same inputs and seed): compared value by value with the
@@ -135,19 +138,20 @@ const applyAt = (tx: any, strictness: any, time: Date): void => {
   events.push(...result.events);
 };
 
-// Night registered to three Dust keys and claimed; the wallet's Dust key is the second.
-const dustKeys = [ledger.DustSecretKey.fromSeed(label("dust filler 0")).publicKey, keys.dustPublicKey, ledger.DustSecretKey.fromSeed(label("dust filler 1")).publicKey];
-const nightKeys = [0, 1, 2].map((i) => ledger.signatureVerifyingKey(ledger.signingKeyFromBip340(label(`night ${i}`))));
-const nightValues = [1_000_000n, 10_000_000n, 2_000_000n];
+// Night registered to four Dust keys and claimed; the wallet's Dust key is the second and the fourth, the fourth with
+// 0.1 NIGHT, whose Dust a day later is less than a transfer's fee.
+const dustKeys = [ledger.DustSecretKey.fromSeed(label("dust filler 0")).publicKey, keys.dustPublicKey, ledger.DustSecretKey.fromSeed(label("dust filler 1")).publicKey, keys.dustPublicKey];
+const nightKeys = [0, 1, 2, 3].map((i) => ledger.signatureVerifyingKey(ledger.signingKeyFromBip340(label(`night ${i}`))));
+const nightValues = [1_000_000n, 10_000_000n, 2_000_000n, 100_000n];
 let time = T0;
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < 4; i++) {
   const intent = ledger.Intent.new(later(time, 600));
   intent.dustActions = new ledger.DustActions("signature", "pre-proof", time, [], [new ledger.DustRegistration("signature", nightKeys[i], dustKeys[i], 0n)]);
   applyAt(ledger.Transaction.fromParts(NETWORK, undefined, undefined, intent), setup, time);
 }
 time = later(time, 10);
 state = state.postBlockUpdate(time);
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < 4; i++) {
   state = state.testingDistributeNight(ledger.addressFromKey(nightKeys[i]), nightValues[i], time);
   const claim = new ledger.ClaimRewardsTransaction("signature-erased", NETWORK, nightValues[i], nightKeys[i], toHex(label(`claim ${i}`)), new ledger.SignatureErased());
   applyAt(ledger.Transaction.fromRewards(claim), new ledger.WellFormedStrictness(), time);
@@ -212,9 +216,8 @@ const generationTree = tree(initial.map((d: any) => generationValue(ledger, { va
 const dustLocal = new ledger.DustLocalState(state.parameters.dust).replayEvents(keys.dust, freshEvents());
 if (dustLocal.commitmentTreeRoot() !== leToBigInt(commitmentTree.root)) throw new Error("the Dust commitment tree from the events does not give the chain's root");
 if (dustLocal.generatingTreeRoot() !== leToBigInt(generationTree.root)) throw new Error("the generation tree from the events does not give the chain's root");
-const [ownUtxo] = dustLocal.utxos;
-const chainIndex = initial.findIndex((d: any) => d.generation.owner === keys.dustPublicKey);
-if (ownUtxo === undefined || chainIndex !== 1 || Number(ownUtxo.mtIndex) !== 1) throw new Error("the wallet's Dust coin is not the second");
+const ownIndexes = initial.flatMap((d: any, i: number) => (d.generation.owner === keys.dustPublicKey ? [i] : []));
+if (JSON.stringify(ownIndexes) !== "[1,3]" || dustLocal.utxos.length !== 2) throw new Error("the wallet's Dust chains are not the second and the fourth");
 
 const dustParameters = state.parameters.dust;
 const parameters = { nightDustRatio: Number(dustParameters.nightDustRatio), generationDecayRate: Number(dustParameters.generationDecayRate), dustGracePeriodSeconds: Number(dustParameters.dustGracePeriodSeconds) };
@@ -252,45 +255,33 @@ const shieldedWallet = {
   memo: undefined,
   tree: undefined,
 };
-const own = initial[chainIndex];
-const lastCoin = {
-  initialValue: 0n,
-  nonce: ownUtxo.nonce,
-  seq: 0,
-  ctime: ownUtxo.ctime.getTime(),
-  backingNight: ownUtxo.backingNight,
-  mtIndex: Number(ownUtxo.mtIndex),
-};
-const chain = {
-  index: chainIndex,
-  record: firstCoinRecord({ initialNonce: fromHex(own.generation.nonce, 32), initialValue: 0n, creationTime: BigInt(seconds(own.blockTime)), position: BigInt(lastCoin.mtIndex), nightValue: own.generation.value, spentTime: null }),
-  first: lastCoin,
-  last: lastCoin,
-  steps: 0,
-  status: "checked",
-  commitmentPathHeight: HEIGHT,
-  generationPathHeight: HEIGHT,
-  commitmentPath: commitmentTree.pathOf(lastCoin.mtIndex).siblings,
-  generationPath: generationTree.pathOf(chainIndex).siblings,
-};
-const dustWallet = { state: { manifest: dustManifest, chains: [chain] } };
-const ledgerParameters = toHex(state.parameters.serialize());
-
-// What the library takes: the same values, as `transfer-check` reads them.
-const hexList = (list: readonly Uint8Array[]) => list.map((s) => toHex(s));
-const input = {
-  about: "A synthetic chain from made-up keys (a mnemonic from fixed entropy, other keys from fixed seeds): the wallet's coins with their paths, its Dust coin with its two paths, the ledger parameters, the time, and transfers of token A to a made-up recipient",
-  network: NETWORK,
-  secret: mnemonic,
-  ledgerParameters,
-  now: seconds(now),
-  tblock: seconds(tblock),
-  shielded: {
-    height: HEIGHT,
-    root: toHex(zswapTree.root),
-    coins: ownCoins.map((c: any) => ({ position: c.position, nonce: c.nonce, type: c.type, value: c.value.toString(), siblings: hexList(coinPath(kernel, shieldedWallet, c).siblings) })),
-  },
-  dust: {
+/** The wallet's Dust chain at generation index `chainIndex`: its one coin, the first, with both paths. */
+function ownChain(chainIndex: number) {
+  const own = initial[chainIndex];
+  const ownUtxo = dustLocal.utxos.find((u: any) => u.backingNight === own.generation.nonce);
+  if (ownUtxo === undefined || Number(ownUtxo.mtIndex) !== chainIndex) throw new Error(`the wallet's Dust coin of chain ${chainIndex} is not at its index`);
+  const lastCoin = {
+    initialValue: 0n,
+    nonce: ownUtxo.nonce,
+    seq: 0,
+    ctime: ownUtxo.ctime.getTime(),
+    backingNight: ownUtxo.backingNight,
+    mtIndex: Number(ownUtxo.mtIndex),
+  };
+  const chain = {
+    index: chainIndex,
+    record: firstCoinRecord({ initialNonce: fromHex(own.generation.nonce, 32), initialValue: 0n, creationTime: BigInt(seconds(own.blockTime)), position: BigInt(lastCoin.mtIndex), nightValue: own.generation.value, spentTime: null }),
+    first: lastCoin,
+    last: lastCoin,
+    steps: 0,
+    status: "checked",
+    commitmentPathHeight: HEIGHT,
+    generationPathHeight: HEIGHT,
+    commitmentPath: commitmentTree.pathOf(lastCoin.mtIndex).siblings,
+    generationPath: generationTree.pathOf(chainIndex).siblings,
+  };
+  // What the library takes: the same values, as `transfer-check` reads them.
+  const forLibrary = {
     coin: { initialValue: "0", owner: toHex(bigIntToLe(keys.dustPublicKey, 32)), nonce: toHex(bigIntToLe(ownUtxo.nonce, 32)), seq: 0, ctime: seconds(ownUtxo.ctime), backingNight: ownUtxo.backingNight, mtIndex: lastCoin.mtIndex },
     generationInfo: { value: own.generation.value.toString(), owner: toHex(bigIntToLe(keys.dustPublicKey, 32)), nonce: own.generation.nonce, dtime: null },
     generationIndex: chainIndex,
@@ -301,33 +292,59 @@ const input = {
     height: HEIGHT,
     blockTime: seconds(blockTime),
     parameters,
+  };
+  return { chain, forLibrary };
+}
+const hexList = (list: readonly Uint8Array[]) => list.map((s) => toHex(s));
+const larger = ownChain(1);
+const smaller = ownChain(3);
+const dustWallet = { state: { manifest: dustManifest, chains: [larger.chain] } };
+const bothChains = { state: { manifest: dustManifest, chains: [larger.chain, smaller.chain] } };
+const ledgerParameters = toHex(state.parameters.serialize());
+
+// What the library takes: the same values, as `transfer-check` reads them. `dust` is the larger chain, the pool of
+// every case that does not list its own (`dustChains`).
+const input = {
+  about: "A synthetic chain from made-up keys (a mnemonic from fixed entropy, other keys from fixed seeds): the wallet's coins with their paths, its Dust chains with their two paths, the ledger parameters, the time, and transfers of token A to a made-up recipient",
+  network: NETWORK,
+  secret: mnemonic,
+  ledgerParameters,
+  now: seconds(now),
+  tblock: seconds(tblock),
+  shielded: {
+    height: HEIGHT,
+    root: toHex(zswapTree.root),
+    coins: ownCoins.map((c: any) => ({ position: c.position, nonce: c.nonce, type: c.type, value: c.value.toString(), siblings: hexList(coinPath(kernel, shieldedWallet, c).siblings) })),
   },
+  dust: larger.forLibrary,
 };
 
 // ---- 3. The web wallet's transfers ----
 
 const requests = [
-  { name: "two coins and change", type: TOKEN_A, amount: 1_500_000n },
-  { name: "one coin and change", type: TOKEN_A, amount: 400_000n },
-  { name: "one coin, no change", type: TOKEN_A, amount: 300_000n },
+  { name: "two coins and change", type: TOKEN_A, amount: 1_500_000n, dust: dustWallet },
+  { name: "one coin and change", type: TOKEN_A, amount: 400_000n, dust: dustWallet },
+  { name: "one coin, no change", type: TOKEN_A, amount: 300_000n, dust: dustWallet },
+  { name: "the fee paid by two Dust chains, the smaller's whole value first", type: TOKEN_A, amount: 400_000n, dust: bothChains },
 ];
 const INTENT_TTL_MS = 30 * 60 * 1000;
 const realNow = Date.now;
 
 /** The steps of `draftTransfer` up to the unproved transaction, as `transfer.ts` runs them. */
-function webTransfer(request: { type: string; amount: bigint }) {
+function webTransfer(request: { type: string; amount: bigint; dust: typeof dustWallet }) {
   const to = decodeShieldedAddress(recipient, NETWORK);
   const coins = chooseCoins(spendable(shieldedWallet, request.type), request.amount);
   const transfer = shieldedTransfer(ledger, kernel, keys, shieldedWallet, { coins, recipient: to, amount: request.amount });
   const base = ledger.Transaction.fromParts(NETWORK, transfer.offer);
-  const from = feeChains(ledger, keys, dustWallet)[0];
+  const chains = feeChains(ledger, keys, request.dust);
+  const from = chains[0];
   const grace = Number(dustManifest.parameters.dustGracePeriodSeconds) * 1000;
   const goodUntil = from.ctime.getTime() + grace;
   if (now.getTime() > goodUntil - 60_000) throw new Error("the Dust paths are too old");
-  const local = dustLocalState(ledger, keys, dustWallet, from.chain);
+  const localFor = (c: any) => dustLocalState(ledger, keys, request.dust, c.chain);
   const parsed = ledger.LedgerParameters.deserialize(fromHex(ledgerParameters));
   const ttl = new Date(now.getTime() + INTENT_TTL_MS);
-  const paid = payFeeWithDust(ledger, keys, { network: NETWORK, base, local, from, ttl, parameters: parsed });
+  const paid = payFeeWithDust(ledger, keys, { network: NETWORK, base, chains, localFor, ttl, parameters: parsed });
   return {
     transaction: toHex(paid.transaction.serialize()),
     review: {
@@ -341,8 +358,8 @@ function webTransfer(request: { type: string; amount: bigint }) {
       rootHeight: transfer.rootHeight,
       root: transfer.root,
       fee: paid.fee.toString(),
-      feeRounds: paid.rounds,
-      feeChain: from.chain.index,
+      feeRounds: paid.passes,
+      feeChains: paid.shares.map((share: any) => ({ chain: share.coin.chain.index, pays: share.pays.toString() })),
       dustHeight: from.height,
       dustTime: seconds(from.ctime),
       goodUntil: Math.floor(goodUntil / 1000),
@@ -384,21 +401,22 @@ for (const [i, request] of requests.entries()) {
   Date.now = () => now.getTime();
   let draftReview: any;
   try {
-    const draft = await draftTransfer({ ...platform, now: () => 0 }, keys, shieldedWallet, dustWallet, { network: NETWORK, prover: "http://127.0.0.1:1" }, { type: request.type, amount: request.amount, to: recipient }, ledgerParameters);
+    const draft = await draftTransfer({ ...platform, now: () => 0 }, keys, shieldedWallet, request.dust, { network: NETWORK, prover: "http://127.0.0.1:1" }, { type: request.type, amount: request.amount, to: recipient }, ledgerParameters);
     draftReview = draft.review;
   } finally {
     Date.now = realNow;
   }
   check(`case ${i} (${request.name}): draftTransfer's own review gives the same figures`, JSON.stringify({
     type: draftReview.type, amount: draftReview.amount, to: draftReview.to, inputs: draftReview.inputs, change: draftReview.change, rootHeight: draftReview.rootHeight,
-    fee: draftReview.fee, feeChain: draftReview.feeChain, dustHeight: draftReview.dustHeight, dustTime: draftReview.dustTime, goodUntil: draftReview.goodUntil,
+    fee: draftReview.fee, feeChains: draftReview.feeChains, dustHeight: draftReview.dustHeight, dustTime: draftReview.dustTime, goodUntil: draftReview.goodUntil,
   }) === JSON.stringify({
     type: made.review.tokenType, amount: made.review.amount, to: made.review.to, inputs: made.review.inputs.map((x: any) => ({ position: x.position, value: x.value })),
-    change: made.review.change, rootHeight: made.review.rootHeight, fee: made.review.fee, feeChain: made.review.feeChain, dustHeight: made.review.dustHeight,
+    change: made.review.change, rootHeight: made.review.rootHeight, fee: made.review.fee, feeChains: made.review.feeChains, dustHeight: made.review.dustHeight,
     dustTime: new Date(made.review.dustTime * 1000).toISOString(), goodUntil: new Date(made.review.goodUntil * 1000).toISOString(),
   }));
   check(`case ${i}: the same stream draws the same requests again`, JSON.stringify(stream.requests) === JSON.stringify(requestsMade), `${requestsMade.length} draws of ${requestsMade.reduce((a, b) => a + b, 0)} bytes`);
-  cases.push({ name: request.name, request: { type: request.type, amount: request.amount.toString(), to: recipient }, coins: made.chosen, seed: toHex(seed), web: { transaction: made.transaction, review: made.review } });
+  const pool = request.dust === dustWallet ? {} : { dustChains: [larger.forLibrary, smaller.forLibrary] };
+  cases.push({ name: request.name, request: { type: request.type, amount: request.amount.toString(), to: recipient }, coins: made.chosen, ...pool, seed: toHex(seed), web: { transaction: made.transaction, review: made.review } });
 }
 
 // ---- 4. The library's transfers ----
@@ -425,7 +443,8 @@ for (const [i, c] of cases.entries()) {
 if (WRITE !== undefined) {
   mkdirSync(WRITE, { recursive: true });
   const commit = spawnSync("git", ["-C", WEB, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).stdout.trim();
-  const reference = { ...input, madeWith: `the web wallet (umbra-web-client ${commit}) with @midnightntwrk/ledger-v9 ${webLedgerVersion}`, cases };
+  const changed = spawnSync("git", ["-C", WEB, "diff", "--quiet", "HEAD"]).status !== 0;
+  const reference = { ...input, madeWith: `the web wallet (umbra-web-client ${commit}${changed ? " with changes not committed" : ""}) with @midnightntwrk/ledger-v9 ${webLedgerVersion}`, cases };
   writeFileSync(join(WRITE, "reference.json"), `${JSON.stringify(reference, null, 1)}\n`);
   writeFileSync(join(WRITE, "state.bin"), state.serialize());
   console.log(`wrote ${join(WRITE, "reference.json")} and state.bin`);

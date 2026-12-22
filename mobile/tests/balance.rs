@@ -11,7 +11,7 @@
 
 use ps_client::check::dust_fee;
 use ps_client::{
-    BalanceError, DappTransactionReading, DustFee, WalletKeys, check_dapp_balance, draft_dapp_fee,
+    BalanceError, DappTransactionReading, DustFee, FeeShare, WalletKeys, check_dapp_balance, draft_dapp_fee,
     read_dapp_transaction, seal_dapp_balance,
 };
 use serde_json::Value;
@@ -88,8 +88,8 @@ fn what_the_web_wallet_refuses_is_refused_with_its_code() {
     let wallet = wallet();
     let (deploy, _) = dapp();
     let dust = dust_fee(&wallet).unwrap();
-    let draft = |keys: Arc<WalletKeys>, bytes: Vec<u8>, network: &str, dust: Option<DustFee>, at: u64| {
-        draft_dapp_fee(keys, bytes, network.into(), dust, parameters(&wallet), at)
+    let draft = |keys: Arc<WalletKeys>, bytes: Vec<u8>, network: &str, dust: Vec<DustFee>, at: u64| {
+        draft_dapp_fee(keys, bytes, network.into(), dust, vec![], parameters(&wallet), at)
     };
     let (code, reason) = refusal(read_dapp_transaction(vec![1, 2, 3], "local-test".into()));
     assert_eq!(code, "InvalidRequest");
@@ -105,7 +105,7 @@ fn what_the_web_wallet_refuses_is_refused_with_its_code() {
         )
     );
     assert_eq!(
-        refusal(draft(keys(&wallet), deploy.clone(), "local-test", None, now(&wallet))),
+        refusal(draft(keys(&wallet), deploy.clone(), "local-test", vec![], now(&wallet))),
         (
             "InsufficientFunds".into(),
             "no Dust coin of this wallet can pay a fee now: each is waiting for a sync to read its paths, or pays a \
@@ -120,7 +120,7 @@ fn what_the_web_wallet_refuses_is_refused_with_its_code() {
             keys(&wallet),
             deploy.clone(),
             "local-test",
-            Some(dust.clone()),
+            vec![dust.clone()],
             late
         )),
         (
@@ -136,7 +136,7 @@ fn what_the_web_wallet_refuses_is_refused_with_its_code() {
             zswap_seed,
             deploy.clone(),
             "local-test",
-            Some(dust.clone()),
+            vec![dust.clone()],
             now(&wallet)
         )),
         (
@@ -146,7 +146,7 @@ fn what_the_web_wallet_refuses_is_refused_with_its_code() {
     );
     // Garbage, before any of the wallet's own checks.
     assert_eq!(
-        refusal(draft(keys(&wallet), vec![0; 8], "local-test", None, now(&wallet))).0,
+        refusal(draft(keys(&wallet), vec![0; 8], "local-test", vec![], now(&wallet))).0,
         "InvalidRequest"
     );
 }
@@ -163,14 +163,23 @@ fn the_fee_is_drafted_at_the_free_segment_from_the_dust_coin_given() {
             keys(&wallet),
             bytes,
             "local-test".into(),
-            Some(dust.clone()),
+            vec![dust.clone()],
+            vec![],
             parameters(&wallet),
             at,
         )
         .unwrap();
         let r = &made.review;
         assert_eq!(r.segment, segment);
-        assert_eq!(r.fee_chain, dust.generation_index);
+        // Neither carries Dust of its own: the chain pays the whole fee.
+        assert_eq!(r.carried, "0");
+        assert_eq!(
+            r.fee_chains,
+            [FeeShare {
+                chain: dust.generation_index,
+                pays: r.fee.clone()
+            }]
+        );
         assert_eq!((r.dust_height, r.dust_time), (dust.height, dust.block_time));
         assert_eq!(
             r.good_until,
@@ -222,7 +231,8 @@ mod prover {
             keys(wallet),
             bytes.clone(),
             "local-test".into(),
-            Some(dust_fee(wallet).unwrap()),
+            vec![dust_fee(wallet).unwrap()],
+            vec![],
             parameters(wallet),
             at,
         )
@@ -231,7 +241,15 @@ mod prover {
         let fee: u128 = made.review.fee.parse().unwrap();
         let sealed =
             seal_dapp_balance(bytes, proved, made.review.fee, "local-test".into(), parameters(wallet)).unwrap();
-        check_dapp_balance(sealed.transaction.clone(), "local-test".into(), parameters(wallet), at).unwrap();
+        check_dapp_balance(
+            keys(wallet),
+            sealed.transaction.clone(),
+            vec![],
+            "local-test".into(),
+            parameters(wallet),
+            at,
+        )
+        .unwrap();
         assert_eq!(sealed.hash.len(), 64);
         assert!(sealed.earliest_ttl <= made.review.ttl);
         (sealed.transaction, fee)
@@ -265,7 +283,7 @@ mod prover {
 
         let (bytes, fee) = balanced(&wallet, deploy, &material);
         let tx: Proved = tagged_deserialize(&mut bytes.as_slice()).unwrap();
-        assert!(tx.fees_with_margin(&params, 5).unwrap() <= fee);
+        assert!(tx.fees(&params, true).unwrap() <= fee);
         let verified = tx
             .well_formed(&state, WellFormedStrictness::default(), tblock)
             .unwrap_or_else(|e| panic!("the balanced deploy: {e:?}"));
@@ -287,8 +305,41 @@ mod prover {
         // where its contract proof is verified against the stored verifier key. Applying it would spend the coin twice.
         let (bytes, fee) = balanced(&wallet, call, &material);
         let tx: Proved = tagged_deserialize(&mut bytes.as_slice()).unwrap();
-        assert!(tx.fees_with_margin(&params, 5).unwrap() <= fee);
+        assert!(tx.fees(&params, true).unwrap() <= fee);
         tx.well_formed(&after, WellFormedStrictness::default(), tblock)
             .unwrap_or_else(|e| panic!("the balanced call: {e:?}"));
     }
+}
+
+/// Ledger parameters whose prices are 0 give a fee of 0, which nothing carried already covers: no Dust chain is taken
+/// and no intent is made, and the dApp's transaction is handed on as it is, as midnight-wallet hands it on with an
+/// empty balancing transaction. Sealed alone (an empty proved fee) and checked.
+#[test]
+fn a_fee_of_0_takes_no_chain_and_the_transaction_is_handed_on() {
+    use base_crypto::cost_model::FixedPoint;
+    use ledger::structure::LedgerParameters;
+    use serialize::{tagged_deserialize, tagged_serialize};
+
+    let wallet = wallet();
+    let (deploy, _) = dapp();
+    let mut free: LedgerParameters = tagged_deserialize(&mut parameters(&wallet).as_slice()).unwrap();
+    free.fee_prices.overall_price = FixedPoint::ZERO;
+    let mut bytes = Vec::new();
+    tagged_serialize(&free, &mut bytes).unwrap();
+    let made = draft_dapp_fee(
+        keys(&wallet),
+        deploy.clone(),
+        "local-test".into(),
+        vec![dust_fee(&wallet).unwrap()],
+        vec![],
+        bytes.clone(),
+        now(&wallet),
+    )
+    .unwrap();
+    let r = &made.review;
+    assert_eq!((r.fee.as_str(), r.carried.as_str(), r.fee_rounds), ("0", "0", 0));
+    assert!(r.fee_chains.is_empty());
+    assert!(made.balancing.is_empty());
+    let sealed = seal_dapp_balance(deploy, Vec::new(), r.fee.clone(), "local-test".into(), bytes.clone()).unwrap();
+    check_dapp_balance(keys(&wallet), sealed.transaction, vec![], "local-test".into(), bytes, now(&wallet)).unwrap();
 }

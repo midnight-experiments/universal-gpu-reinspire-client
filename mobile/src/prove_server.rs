@@ -20,9 +20,11 @@
 //! **A dApp's proofs** (spec 00104, Decision 1) go to the same server when Config chooses it, as the web wallet sends
 //! them (`src/prove/circuits.ts`, `serverProver`):
 //!
-//! - **The fee**: its unproved intent (`draftDappFee`'s `balancing`) holds a Dust spend only, so `new` takes it as a
-//!   transfer's, and `unsealed` is `bind` without the final seal: the proved, unbound transaction `sealDappBalance`
-//!   takes, as `proveUnsealed` gives it in the app.
+//! - **The fee**: its unproved intent (`draftDappFee`'s `balancing`) holds Dust spends only, one a chain taken, so
+//!   `new` takes it as a transfer's, and `unsealed` is `bind` without the final seal: the proved, unbound transaction
+//!   `sealDappBalance` takes, as `proveUnsealed` gives it in the app. When the Dust the dApp's transaction carries
+//!   covers its fee, `balancing` is empty: there is nothing to prove, `new` refuses the empty bytes, and
+//!   `sealDappBalance` takes an empty proved fee.
 //! - **A circuit's check**: `circuitCheckBody` makes the body of a `POST /check`, `(ProofPreimageVersioned,
 //!   Option<WrappedIr>)` tagged, as the ledger's `ProofServerProvider::check_request_body` (`midnight-ledger-v9` 1.0.2,
 //!   `src/test_utilities.rs`) and the ledger package's `createCheckPayload` make it: no ZKIR for the wallet's own key
@@ -289,8 +291,9 @@ impl ProofServerRequests {
 
     /// The proved transaction as `bind` makes it, not bound: the bytes of a `Transaction<Signature, ProofMarker,
     /// PedersenRandomness>`, as `proveUnsealed` gives them in the app, which `sealDappBalance` merges with a dApp's
-    /// transaction before the whole is bound. For a dApp's fee: its unproved intent (`draftDappFee`'s `balancing`), a
-    /// Dust spend, which `new` takes as a transfer's. Refused as `bind`.
+    /// transaction before the whole is bound. For a dApp's fee: its unproved intent (`draftDappFee`'s `balancing`), its
+    /// Dust spends, which `new` takes as a transfer's (an empty `balancing` has nothing to prove: `sealDappBalance`
+    /// takes an empty proved fee). Refused as `bind`.
     pub fn unsealed(&self, unproven_transaction: SecretBytes, answers: Vec<Vec<u8>>) -> Result<Vec<u8>, PsError> {
         let proved = self.proved(unproven_transaction, answers)?;
         let mut bytes = Vec::new();

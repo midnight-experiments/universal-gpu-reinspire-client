@@ -329,13 +329,14 @@ function webTransfer(request: { type: string; amount: bigint }) {
   const outputs = chooseOutputs(unshieldedWallet.spendable(request.type), request.amount);
   const built = unshieldedTransfer(ledger, keys, { outputs, recipient: to, amount: request.amount, ttl });
   const signed = signUnshielded(ledger, keys, ledger.Transaction.fromParts(NETWORK, undefined, undefined, built.intent));
-  const from = feeChains(ledger, keys, dustWallet)[0];
+  const chains = feeChains(ledger, keys, dustWallet);
+  const from = chains[0];
   const grace = Number(dustManifest.parameters.dustGracePeriodSeconds) * 1000;
   const goodUntil = from.ctime.getTime() + grace;
   if (now.getTime() > goodUntil - 60_000) throw new Error("the Dust paths are too old");
-  const local = dustLocalState(ledger, keys, dustWallet, from.chain);
+  const localFor = (c: any) => dustLocalState(ledger, keys, dustWallet, c.chain);
   const parsed = ledger.LedgerParameters.deserialize(fromHex(ledgerParameters));
-  const paid = payFeeWithDust(ledger, keys, { network: NETWORK, base: signed, local, from, ttl, parameters: parsed, segment: FEE_SEGMENT });
+  const paid = payFeeWithDust(ledger, keys, { network: NETWORK, base: signed, chains, localFor, ttl, parameters: parsed, segment: FEE_SEGMENT });
   return {
     transaction: toHex(paid.transaction.serialize()),
     review: {
@@ -346,8 +347,8 @@ function webTransfer(request: { type: string; amount: bigint }) {
       change: built.change === null ? null : built.change.toString(),
       syncedHeight: unshieldedWallet.state.height,
       fee: paid.fee.toString(),
-      feeRounds: paid.rounds,
-      feeChain: from.chain.index,
+      feeRounds: paid.passes,
+      feeChains: paid.shares.map((share: any) => ({ chain: share.coin.chain.index, pays: share.pays.toString() })),
       dustHeight: from.height,
       dustTime: seconds(from.ctime),
       goodUntil: Math.floor(Math.min(goodUntil, ttl.getTime()) / 1000),
@@ -395,10 +396,10 @@ for (const [i, request] of requests.entries()) {
   }
   check(`case ${i} (${request.name}): draftTransfer's own review gives the same figures`, JSON.stringify({
     kind: draftReview.kind, type: draftReview.type, amount: draftReview.amount, to: draftReview.to, inputs: draftReview.inputs, outputs: draftReview.outputs, change: draftReview.change,
-    rootHeight: draftReview.rootHeight, fee: draftReview.fee, feeChain: draftReview.feeChain, dustHeight: draftReview.dustHeight, dustTime: draftReview.dustTime, goodUntil: draftReview.goodUntil,
+    rootHeight: draftReview.rootHeight, fee: draftReview.fee, feeChains: draftReview.feeChains, dustHeight: draftReview.dustHeight, dustTime: draftReview.dustTime, goodUntil: draftReview.goodUntil,
   }) === JSON.stringify({
     kind: "unshielded", type: made.review.tokenType, amount: made.review.amount, to: made.review.to, inputs: [], outputs: made.review.outputs, change: made.review.change,
-    rootHeight: made.review.syncedHeight, fee: made.review.fee, feeChain: made.review.feeChain, dustHeight: made.review.dustHeight,
+    rootHeight: made.review.syncedHeight, fee: made.review.fee, feeChains: made.review.feeChains, dustHeight: made.review.dustHeight,
     dustTime: new Date(made.review.dustTime * 1000).toISOString(), goodUntil: new Date(made.review.goodUntil * 1000).toISOString(),
   }));
   check(`case ${i}: the same stream draws the same requests again`, JSON.stringify(stream.requests) === JSON.stringify(requestsMade), `${requestsMade.length} draws of ${requestsMade.reduce((a, b) => a + b, 0)} bytes`);
@@ -495,7 +496,8 @@ for (const [i, c] of cases.entries()) {
 if (WRITE !== undefined) {
   mkdirSync(WRITE, { recursive: true });
   const commit = spawnSync("git", ["-C", WEB, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).stdout.trim();
-  const reference = { ...input, madeWith: `the web wallet (umbra-web-client ${commit}) with @midnightntwrk/ledger-v9 ${webLedgerVersion}`, cases };
+  const changed = spawnSync("git", ["-C", WEB, "diff", "--quiet", "HEAD"]).status !== 0;
+  const reference = { ...input, madeWith: `the web wallet (umbra-web-client ${commit}${changed ? " with changes not committed" : ""}) with @midnightntwrk/ledger-v9 ${webLedgerVersion}`, cases };
   writeFileSync(join(WRITE, "reference.json"), `${JSON.stringify(reference, null, 1)}\n`);
   writeFileSync(join(WRITE, "state.bin"), state.serialize());
   console.log(`wrote ${join(WRITE, "reference.json")} and state.bin`);

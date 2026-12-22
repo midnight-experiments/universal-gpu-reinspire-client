@@ -9,18 +9,19 @@
 //!    signature data for segment 1, made once and checked against the wallet's verifying key before it is put in
 //!    (`signUnshielded`).
 //! 2. **The fee**: as a shielded transfer's (see `transfer.rs`), in an intent of its own at segment 2, priced with the
-//!    signatures in: one proof, the Dust spend's.
+//!    signatures in: one proof a Dust chain taken, its Dust spend's.
 //!
 //! 3. **The ledger's limit on the time to dismiss** (spec 00099, decision 3): the transaction is priced as the ledger
 //!    prices it, and one that costs more to dismiss than its size allows is refused here, before any proof, with what
 //!    one transfer of the token can send. Several NIGHT inputs and outputs reach the limit, since the ledger updates its
 //!    Dust generation records for each. The web wallet builds and proves such a transfer and refuses it at its check.
 //!
-//! The unproved transaction holds the Dust secret key in its Dust spend's proof preimage, as a shielded transfer's does:
+//! The unproved transaction holds the Dust secret key in its Dust spends' proof preimages, as a shielded transfer's does:
 //! it goes to the prover (`prove`) and nowhere else. It holds no Night key: the signatures are made here. `prove` and
 //! `transactionHash` take it as they take a shielded transfer's, and `checkWellFormed` checks the proved transaction.
 
 use crate::keys::prefix;
+use crate::fee::FeeShare;
 use crate::transfer::{DustFee, INTENT_TTL_SECONDS, TransferRequest, UnprovenTransaction, pay_fee};
 use crate::{PsError, WalletKeys, bytes32, decimal_u128, failed};
 use base_crypto::hash::HashOutput;
@@ -95,15 +96,16 @@ pub struct UnshieldedTransferReview {
     pub change: Option<String>,
     /// The height the outputs are synced to (`UnshieldedSpend.height`).
     pub synced_height: u64,
-    /// The fee, in specks (a decimal string), and how many rounds it took to settle.
+    /// The fee, in specks (a decimal string), and how many passes the choice of the Dust took.
     pub fee: String,
     pub fee_rounds: u32,
-    /// The Dust chain that pays, by its generation index; the height and time its spend is dated at.
-    pub fee_chain: u64,
+    /// The Dust chains that pay, in the order taken, with what each pays (together the fee); the height and time
+    /// their spends are dated at.
+    pub fee_chains: Vec<FeeShare>,
     pub dust_height: u64,
     pub dust_time: u64,
-    /// Until when the chain takes the transfer: the earlier of the Dust spend's limit (its declared time plus the grace
-    /// period) and the intent's time to live.
+    /// Until when the chain takes the transfer: the earlier of the Dust spends' limit (their declared time plus the
+    /// grace period) and the intent's time to live.
     pub good_until: u64,
     /// When the transfer's intent stops being valid.
     pub ttl: u64,
@@ -114,7 +116,7 @@ pub struct UnshieldedTransferReview {
 pub struct UnshieldedTransferDraft {
     /// The unproved transaction, the ledger's tagged serialization (the package's
     /// `Transaction.deserialize("signature", "pre-proof", "pre-binding", bytes)` reads it): what the prover takes. **A
-    /// secret**: its Dust spend's proof preimage holds the Dust secret key. As for a shielded draft, neither the copies
+    /// secret**: its Dust spends' proof preimages hold the Dust secret key. As for a shielded draft, neither the copies
     /// the bindings make on its way to Swift nor Swift's `Data` are zeroed; `prove` zeroes the copy it receives.
     pub transaction: Vec<u8>,
     pub review: UnshieldedTransferReview,
@@ -135,13 +137,13 @@ impl std::fmt::Debug for UnshieldedTransferDraft {
 
 /// `draftTransfer(platform, keys, shielded, dust, settings, { kind: "unshielded", … }, ledgerParameters, onStep,
 /// unshielded)` up to the unproved transaction: outputs of `unshielded` spent, `request.amount` paid to `request.to`
-/// (an unshielded address) and the rest returned, signed with the wallet's Night key, the fee paid by the Dust coin of
-/// `dust`, on network `network_id`. `ledger_parameters` are the parameters in force, serialized (the core's parameters
+/// (an unshielded address) and the rest returned, signed with the wallet's Night key, the fee paid by the Dust chains of
+/// `dust` (every chain that can pay now) that midnight-wallet's choice takes, on network `network_id`. `ledger_parameters` are the parameters in force, serialized (the core's parameters
 /// route, as the last sync read it); `now` is the time in seconds since 1970. The intent is valid for 30 minutes from
 /// `now`. Refuses, with the reason, as the web wallet does: a wallet with no Dust key or no Night key, an address of
 /// another network, an amount that is not positive or more than the outputs hold; and an output of another token type
-/// or given twice, a Dust coin whose paths are too old for the chain to take a spend dated then (less than a minute
-/// left of the grace period), a fee the coin cannot pay; and, before any proof, a transfer that costs more to dismiss
+/// or given twice, no Dust chain, Dust chains not of one Dust sync, Dust paths too old for the chain to take a spend
+/// dated then (less than a minute left of the grace period), a fee the chains do not cover; and, before any proof, a transfer that costs more to dismiss
 /// than the ledger allows for its size, with any amount one transfer of the token can send (decision 3; the web wallet
 /// refuses it at its check, after the proof).
 #[uniffi::export]
@@ -149,7 +151,7 @@ impl std::fmt::Debug for UnshieldedTransferDraft {
 pub fn draft_unshielded_transfer(
     keys: Arc<WalletKeys>,
     unshielded: UnshieldedSpend,
-    dust: DustFee,
+    dust: Vec<DustFee>,
     network_id: String,
     request: TransferRequest,
     ledger_parameters: Vec<u8>,
@@ -230,7 +232,7 @@ fn over_the_dismiss_limit(unproven: &[u8], ledger_parameters: &[u8]) -> Result<O
 fn most_one_transfer_sends(
     keys: &WalletKeys,
     unshielded: &UnshieldedSpend,
-    dust: &DustFee,
+    dust: &[DustFee],
     network_id: &str,
     request: &TransferRequest,
     ledger_parameters: &[u8],
@@ -315,7 +317,7 @@ struct Output<'a> {
 pub(crate) fn draft_unshielded_transfer_with<R: Rng + CryptoRng + ?Sized>(
     keys: &WalletKeys,
     unshielded: &UnshieldedSpend,
-    dust: &DustFee,
+    dust: &[DustFee],
     network_id: &str,
     request: &TransferRequest,
     ledger_parameters: &[u8],
@@ -418,8 +420,8 @@ pub(crate) fn draft_unshielded_transfer_with<R: Rng + CryptoRng + ?Sized>(
         storage::storage::HashMap::new(),
     );
 
-    // The fee, from the Dust coin given, in a segment of its own.
-    let (paid, dust_good_until) = pay_fee(
+    // The fee, from the Dust chains given, in a segment of its own.
+    let paid = pay_fee(
         keys,
         network_id,
         &base,
@@ -451,10 +453,10 @@ pub(crate) fn draft_unshielded_transfer_with<R: Rng + CryptoRng + ?Sized>(
             synced_height: unshielded.height,
             fee: paid.fee.to_string(),
             fee_rounds: paid.rounds,
-            fee_chain: dust.generation_index,
-            dust_height: dust.height,
-            dust_time: dust.block_time,
-            good_until: dust_good_until.min(ttl),
+            fee_chains: paid.shares,
+            dust_height: paid.dust_height,
+            dust_time: paid.dust_time,
+            good_until: paid.good_until.min(ttl),
             ttl,
         },
     })

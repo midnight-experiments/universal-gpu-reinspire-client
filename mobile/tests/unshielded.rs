@@ -25,7 +25,7 @@ use ledger::structure::{
 };
 use ledger::verify::WellFormedStrictness;
 use ps_client::check::{
-    StreamRng, draft_unshielded_case, dust_fee, transfer_request, unshielded_draft_json, unshielded_spend,
+    StreamRng, draft_unshielded_case, case_dust_fees, transfer_request, unshielded_draft_json, unshielded_spend,
 };
 use ps_client::{
     DustFee, SpendableOutput, TransferRequest, UnshieldedSpend, UnshieldedTransferDraft, WalletKeys, check_well_formed,
@@ -78,7 +78,7 @@ fn tblock(reference: &Value) -> Timestamp {
 struct Inputs {
     keys: Arc<WalletKeys>,
     unshielded: UnshieldedSpend,
-    dust: DustFee,
+    dust: Vec<DustFee>,
     network: String,
     request: TransferRequest,
     parameters: Vec<u8>,
@@ -89,7 +89,7 @@ fn inputs(reference: &Value, case: &Value) -> Inputs {
     Inputs {
         keys: WalletKeys::from_secret(reference["secret"].as_str().unwrap().into()).unwrap(),
         unshielded: unshielded_spend(reference, &transfer_request(case).unwrap().token_type).unwrap(),
-        dust: dust_fee(reference).unwrap(),
+        dust: case_dust_fees(reference, case).unwrap(),
         network: reference["network"].as_str().unwrap().into(),
         request: transfer_request(case).unwrap(),
         parameters: hex::decode(reference["ledgerParameters"].as_str().unwrap()).unwrap(),
@@ -197,10 +197,32 @@ fn signatures_verify(tx: &Unproved) -> bool {
             })
 }
 
+/// That `fee` covers `tx` as midnight-wallet's choice covers it: the fee is priced with each Dust coin taken spent at
+/// its whole value, in an intent whose binding draws are not the final intent's, and the final intent is not priced
+/// again; so the transaction's own `feesWithMargin(5)` can be one byte's price above the fee (about one draft in ten
+/// with the system's randomness), never more than 0.01 % of it. The fee the ledger checks, without the margin, it
+/// always covers.
+fn covers(tx: &Unproved, fee: u128, parameters: &LedgerParameters, what: &str) {
+    let erased = tx.erase_proofs();
+    let with_margin = erased.fees_with_margin(parameters, 5).unwrap();
+    let plain = erased.fees(parameters, false).unwrap();
+    assert!(fee >= plain, "{what}: fee {fee} below the transaction's own {plain}");
+    assert!(
+        with_margin.saturating_sub(fee) * 10_000 < with_margin,
+        "{what}: fee {fee} more than 0.01 % below the transaction's own {with_margin} with the margin"
+    );
+}
+
+/// The chains a review names as paying, in order, without their shares.
+fn chains_paying(review: &Value) -> Vec<u64> {
+    review["feeChains"].as_array().unwrap().iter().map(|s| s["chain"].as_u64().unwrap()).collect()
+}
+
 /// With the system's randomness (the binding as the app calls it) the intents' binding commitments and the signature
 /// are new each time, and so are the bytes. The fee depends on the transaction's size, which moves by a byte when a
-/// random value encodes shorter, so the rounds it takes to settle can differ from the web wallet's and the fee stays
-/// within 0.1 % of it, covering the transaction's own `feesWithMargin(5)`. Everything else is the web wallet's: the
+/// random value encodes shorter, so the passes its choice takes can differ from the web wallet's and the fee stays
+/// within 0.1 % of it, covering the transaction as midnight-wallet's choice does (`covers`); the chains that pay are the web wallet's,
+/// their shares together the fee. Everything else is the web wallet's: the
 /// offer's inputs and outputs, the time to live, the Dust spend's declared time and nullifier, every other figure of the
 /// review. Each signature verifies against the key its input names (the wallet's, as the web wallet's inputs name it).
 #[test]
@@ -247,14 +269,12 @@ fn with_the_systems_randomness_the_content_is_the_web_wallets_and_the_signatures
             "case {i}: {} rounds against the web wallet's {web_rounds}",
             made.review.fee_rounds
         );
-        let needed = tx.erase_proofs().fees_with_margin(&parameters, 5).unwrap();
-        assert!(
-            fee >= needed,
-            "case {i}: fee {fee} below the transaction's own {needed}"
-        );
+        covers(&tx, fee, &parameters, &format!("case {i}"));
         let mut ours = unshielded_draft_json(&made)["review"].clone();
         let mut theirs = case["web"]["review"].clone();
-        for name in ["fee", "feeRounds"] {
+        assert_eq!(chains_paying(&ours), chains_paying(&theirs), "case {i}");
+        assert_eq!(made.review.fee_chains.iter().map(|s| s.pays.parse::<u128>().unwrap()).sum::<u128>(), fee, "case {i}");
+        for name in ["fee", "feeRounds", "feeChains"] {
             ours.as_object_mut().unwrap().remove(name);
             theirs.as_object_mut().unwrap().remove(name);
         }
@@ -491,14 +511,14 @@ fn what_the_web_wallet_refuses_is_refused() {
     );
     refused(|i| i.unshielded.outputs[0].value = "1e6".into(), "decimal integer");
     refused(
-        |i| i.now = i.dust.block_time + i.dust.parameters.dust_grace_period_seconds - 59,
+        |i| i.now = i.dust[0].block_time + i.dust[0].parameters.dust_grace_period_seconds - 59,
         "too old",
     );
     refused(
-        |i| i.dust.commitment_root[0] ^= 1,
+        |i| i.dust[0].commitment_root[0] ^= 1,
         "commitment tree does not give the root",
     );
-    refused(|i| i.dust.coin.owner[0] ^= 1, "not this wallet's");
+    refused(|i| i.dust[0].coin.owner[0] ^= 1, "not this wallet's");
     refused(|i| i.parameters.truncate(10), "ledger parameters do not deserialize");
 }
 
@@ -512,7 +532,7 @@ fn good_until_is_the_earlier_of_the_ttl_and_the_dust_spends_limit() {
     assert_eq!(made.review.ttl, i.now + 30 * 60);
     assert_eq!(made.review.good_until, made.review.ttl);
 
-    let limit = i.dust.block_time + i.dust.parameters.dust_grace_period_seconds;
+    let limit = i.dust[0].block_time + i.dust[0].parameters.dust_grace_period_seconds;
     i.now = limit - 60;
     let late = draft(&i).unwrap();
     assert_eq!(late.review.ttl, i.now + 30 * 60);

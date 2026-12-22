@@ -1,14 +1,16 @@
 //! The transfer's binding (`draftTransfer`) against the web wallet: `transfer/reference.json` holds a synthetic chain's
-//! public data for a made-up wallet (a mnemonic from fixed entropy; its coins with their paths, its Dust coin with its
-//! two paths, the ledger parameters, the time) and three transfers the web wallet made from it with
-//! `@midnightntwrk/ledger-v9` 1.0.1, each with the seed of the randomness its ledger drew; `transfer/state.bin` is the
+//! public data for a made-up wallet (a mnemonic from fixed entropy; its coins with their paths, its Dust chains with
+//! their two paths, the ledger parameters, the time) and four transfers the web wallet made from it with
+//! `@midnightntwrk/ledger-v9` 1.0.1, each with the seed of the randomness its ledger drew: three with the wallet's larger
+//! Dust chain alone to pay, the fourth with its two chains, the fee more than the smaller holds, so both pay (spec 00105,
+//! F1); `transfer/state.bin` is the
 //! synthetic ledger state. Both are written by `tests/node/transfer-reference.mts`, which also compares the
 //! `transfer-check` binary with the web wallet directly and proves the library's transactions. Nothing here is a real
 //! wallet's.
 
 use ledger::structure::{LedgerParameters, LedgerState, ProofPreimageMarker, Signature, Transaction};
 use ledger::verify::WellFormedStrictness;
-use ps_client::check::{StreamRng, case_coins, draft_case, draft_json, dust_fee, shielded_spend, transfer_request};
+use ps_client::check::{StreamRng, case_coins, draft_case, draft_json, case_dust_fees, shielded_spend, transfer_request};
 use ps_client::{DustFee, ShieldedSpend, TransferDraft, TransferRequest, WalletKeys, draft_transfer};
 use serde_json::Value;
 use serialize::{tagged_deserialize, tagged_serialize};
@@ -36,7 +38,7 @@ fn seed(case: &Value) -> [u8; 32] {
 struct Inputs {
     keys: Arc<WalletKeys>,
     shielded: ShieldedSpend,
-    dust: DustFee,
+    dust: Vec<DustFee>,
     network: String,
     request: TransferRequest,
     parameters: Vec<u8>,
@@ -47,7 +49,7 @@ fn inputs(reference: &Value, case: &Value) -> Inputs {
     Inputs {
         keys: WalletKeys::from_secret(reference["secret"].as_str().unwrap().into()).unwrap(),
         shielded: shielded_spend(reference, &case_coins(case).unwrap()).unwrap(),
-        dust: dust_fee(reference).unwrap(),
+        dust: case_dust_fees(reference, case).unwrap(),
         network: reference["network"].as_str().unwrap().into(),
         request: transfer_request(case).unwrap(),
         parameters: hex::decode(reference["ledgerParameters"].as_str().unwrap()).unwrap(),
@@ -72,7 +74,8 @@ fn draft(i: &Inputs) -> Result<TransferDraft, String> {
 fn each_transfer_equals_the_web_wallets_byte_for_byte() {
     let reference = reference();
     let cases = reference["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 3);
+    assert_eq!(cases.len(), 4);
+    assert_eq!(cases[3]["web"]["review"]["feeChains"].as_array().unwrap().len(), 2);
     for (i, case) in cases.iter().enumerate() {
         let mut rng = StreamRng::new(seed(case));
         let made = draft_case(&reference, case, &mut rng).unwrap();
@@ -81,10 +84,27 @@ fn each_transfer_equals_the_web_wallets_byte_for_byte() {
     }
 }
 
+/// That `fee` covers `tx` as midnight-wallet's choice covers it: the fee is priced with each Dust coin taken spent at
+/// its whole value, in an intent whose binding draws are not the final intent's, and the final intent is not priced
+/// again; so the transaction's own `feesWithMargin(5)` can be one byte's price above the fee (about one draft in ten
+/// with the system's randomness), never more than 0.01 % of it. The fee the ledger checks, without the margin, it
+/// always covers.
+fn covers(tx: &Unproved, fee: u128, parameters: &LedgerParameters, what: &str) {
+    let erased = tx.erase_proofs();
+    let with_margin = erased.fees_with_margin(parameters, 5).unwrap();
+    let plain = erased.fees(parameters, false).unwrap();
+    assert!(fee >= plain, "{what}: fee {fee} below the transaction's own {plain}");
+    assert!(
+        with_margin.saturating_sub(fee) * 10_000 < with_margin,
+        "{what}: fee {fee} more than 0.01 % below the transaction's own {with_margin} with the margin"
+    );
+}
+
 /// With the system's randomness (the binding as the app calls it) the new coins' nonces, and so the payment's and the
 /// change's commitments, are new each time; so are the bytes. The fee depends on the transaction's size, which moves by
 /// a byte or so when a random value encodes shorter: it stays within 0.1 % of the web wallet's and covers the
-/// transaction's own `feesWithMargin(5)`. Every other figure is the web wallet's.
+/// transaction as midnight-wallet's choice does (`covers`); the chains that pay are the web wallet's, their shares together the fee. Every
+/// other figure is the web wallet's.
 #[test]
 fn with_the_systems_randomness_the_figures_that_do_not_depend_on_it_are_the_web_wallets() {
     let reference = reference();
@@ -118,14 +138,17 @@ fn with_the_systems_randomness_the_figures_that_do_not_depend_on_it_are_the_web_
             "case {i}: fee {fee} against the web wallet's {web_fee}"
         );
         let tx: Unproved = tagged_deserialize(&mut made.transaction.as_slice()).unwrap();
-        let needed = tx.erase_proofs().fees_with_margin(&parameters, 5).unwrap();
-        assert!(
-            fee >= needed,
-            "case {i}: fee {fee} below the transaction's own {needed}"
-        );
+        covers(&tx, fee, &parameters, &format!("case {i}"));
+
+        let paying = |review: &Value| -> Vec<u64> {
+            review["feeChains"].as_array().unwrap().iter().map(|s| s["chain"].as_u64().unwrap()).collect()
+        };
+        assert_eq!(paying(&ours), paying(web), "case {i}");
+        let shares: u128 = made.review.fee_chains.iter().map(|s| s.pays.parse::<u128>().unwrap()).sum();
+        assert_eq!(shares, fee, "case {i}");
 
         let mut web = web.clone();
-        for name in ["paymentCommitment", "changeCommitment", "fee", "feeRounds"] {
+        for name in ["paymentCommitment", "changeCommitment", "fee", "feeRounds", "feeChains"] {
             ours.as_object_mut().unwrap().remove(name);
             web.as_object_mut().unwrap().remove(name);
         }
@@ -204,27 +227,30 @@ fn what_the_web_wallet_refuses_is_refused() {
         "a path has 32 siblings",
     );
     refused(
-        |i| i.now = i.dust.block_time + i.dust.parameters.dust_grace_period_seconds - 59,
+        |i| i.now = i.dust[0].block_time + i.dust[0].parameters.dust_grace_period_seconds - 59,
         "too old",
     );
     refused(
-        |i| i.dust.generation_root[0] ^= 1,
+        |i| i.dust[0].generation_root[0] ^= 1,
         "generation tree does not give the root",
     );
     refused(
-        |i| i.dust.commitment_root[0] ^= 1,
+        |i| i.dust[0].commitment_root[0] ^= 1,
         "commitment tree does not give the root",
     );
     refused(
-        |i| i.dust.commitment_siblings[0][0] ^= 1,
+        |i| i.dust[0].commitment_siblings[0][0] ^= 1,
         "commitment tree does not give the root",
     );
-    refused(|i| i.dust.coin.owner[0] ^= 1, "not this wallet's");
-    refused(|i| i.dust.coin.ctime = i.dust.block_time + 1, "made after the height");
+    refused(|i| i.dust[0].coin.owner[0] ^= 1, "not this wallet's");
+    refused(|i| i.dust[0].coin.ctime = i.dust[0].block_time + 1, "made after the height");
+    // A Night record its path does not lead to the root with: the chain's paths are checked when it is priced, so it is
+    // given a value that still covers the fee (as the web wallet, a chain too small to pay is refused for its value).
     refused(
-        |i| i.dust.generation_info.value = "1".into(),
+        |i| i.dust[0].generation_info.value = "20000000".into(),
         "generation tree does not give the root",
     );
+    refused(|i| i.dust[0].generation_info.value = "1".into(), "do not cover the fee");
     refused(|i| i.parameters.truncate(10), "ledger parameters do not deserialize");
 }
 
@@ -232,11 +258,11 @@ fn what_the_web_wallet_refuses_is_refused() {
 fn the_latest_time_the_dust_paths_are_taken_is_a_minute_before_the_grace_period_ends() {
     let reference = reference();
     let mut i = inputs(&reference, &reference["cases"][2]);
-    i.now = i.dust.block_time + i.dust.parameters.dust_grace_period_seconds - 60;
+    i.now = i.dust[0].block_time + i.dust[0].parameters.dust_grace_period_seconds - 60;
     let made = draft(&i).unwrap();
     assert_eq!(
         made.review.good_until,
-        i.dust.block_time + i.dust.parameters.dust_grace_period_seconds
+        i.dust[0].block_time + i.dust[0].parameters.dust_grace_period_seconds
     );
     assert_eq!(made.review.ttl, i.now + 30 * 60);
 }
