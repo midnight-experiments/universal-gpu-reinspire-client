@@ -564,7 +564,8 @@ fn the_fees_request_is_a_dust_spends_and_its_proofs_left_unbound_are_what_seal_d
         keys(&wallet),
         deploy.clone(),
         "local-test".into(),
-        Some(dust_fee(&wallet).unwrap()),
+        vec![dust_fee(&wallet).unwrap()],
+        vec![],
         ledger_parameters(&wallet),
         now(&wallet),
     )
@@ -681,7 +682,8 @@ fn balanced_at_the_server(
         keys(wallet),
         bytes.clone(),
         "local-test".into(),
-        Some(dust_fee(wallet).unwrap()),
+        vec![dust_fee(wallet).unwrap()],
+        vec![],
         ledger_parameters(wallet),
         at,
     )
@@ -701,7 +703,9 @@ fn balanced_at_the_server(
     )
     .unwrap();
     check_dapp_balance(
+        keys(wallet),
         sealed.transaction.clone(),
+        vec![],
         "local-test".into(),
         ledger_parameters(wallet),
         at,
@@ -736,7 +740,7 @@ fn the_deploy_balanced_at_the_proof_server_is_taken_by_the_ledger_and_the_call_i
     // and applied.
     let (bytes, fee) = balanced_at_the_server(&wallet, deploy, &dust, &parameters);
     let transaction: Proved = tagged_deserialize(&bytes[..]).unwrap();
-    assert!(transaction.fees_with_margin(&params, 5).unwrap() <= fee);
+    assert!(transaction.fees(&params, true).unwrap() <= fee);
     let verified = transaction
         .well_formed(&state, WellFormedStrictness::default(), tblock)
         .unwrap_or_else(|e| panic!("the deploy balanced at the proof server: {e:?}"));
@@ -750,7 +754,7 @@ fn the_deploy_balanced_at_the_proof_server_is_taken_by_the_ledger_and_the_call_i
     // contract proof is verified against the stored verifier key. Applying it would spend the coin twice.
     let (bytes, fee) = balanced_at_the_server(&wallet, call, &dust, &parameters);
     let transaction: Proved = tagged_deserialize(&bytes[..]).unwrap();
-    assert!(transaction.fees_with_margin(&params, 5).unwrap() <= fee);
+    assert!(transaction.fees(&params, true).unwrap() <= fee);
     transaction
         .well_formed(&after, WellFormedStrictness::default(), tblock)
         .unwrap_or_else(|e| panic!("the call balanced at the proof server: {e:?}"));

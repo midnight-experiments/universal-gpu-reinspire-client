@@ -11,7 +11,7 @@
 //! - **Transfers** (`transfer_view`): `transfer-check` prints it, and `tests/transfer.rs` compares it with the web
 //!   wallet's, made by `tests/node/transfer-reference.mts` into `tests/transfer/reference.json`. The input is a
 //!   synthetic chain's public data for a made-up wallet (its coins with their paths, its Dust coin with its two paths,
-//!   the ledger parameters, the time) and the transfers asked for, each with the seed of the randomness the ledger
+//!   the ledger parameters, the time; several Dust chains as `dustChains`) and the transfers asked for, each with the seed of the randomness the ledger
 //!   draws (`StreamRng`); the view is each transfer's unproved transaction and review. The transactions are made from
 //!   made-up keys only, so they are not secrets.
 //! - **Unshielded transfers** (`unshielded_view`): `unshielded-check` prints it, and `tests/unshielded.rs` compares it
@@ -285,9 +285,30 @@ pub fn shielded_spend(input: &Value, positions: &[u64]) -> Result<ShieldedSpend,
     })
 }
 
-/// The Dust coin of a transfer input.
+/// The Dust chain of a transfer input (`dust`).
 pub fn dust_fee(input: &Value) -> Result<DustFee, PsError> {
-    let dust = &input["dust"];
+    dust_chain(&input["dust"])
+}
+
+/// Every Dust chain of a transfer input that can pay: `dustChains` when the input lists several, else its one `dust`.
+pub fn dust_fees(input: &Value) -> Result<Vec<DustFee>, PsError> {
+    match input["dustChains"].as_array() {
+        Some(chains) => chains.iter().map(dust_chain).collect(),
+        None => Ok(vec![dust_fee(input)?]),
+    }
+}
+
+/// The Dust chains that can pay for `case` of a transfer input: the case's own `dustChains` when it lists them, else
+/// the input's (`dust_fees`).
+pub fn case_dust_fees(input: &Value, case: &Value) -> Result<Vec<DustFee>, PsError> {
+    match case["dustChains"].as_array() {
+        Some(chains) => chains.iter().map(dust_chain).collect(),
+        None => dust_fees(input),
+    }
+}
+
+/// One Dust chain, as an input writes it.
+pub fn dust_chain(dust: &Value) -> Result<DustFee, PsError> {
     let coin = &dust["coin"];
     let generation = &dust["generationInfo"];
     Ok(DustFee {
@@ -347,7 +368,7 @@ pub fn draft_case<R: rand::Rng + CryptoRng>(
     draft_transfer_with(
         &keys,
         &shielded_spend(input, &case_coins(case)?)?,
-        &dust_fee(input)?,
+        &case_dust_fees(input, case)?,
         text(input, "network")?,
         &transfer_request(case)?,
         &bytes(input, "ledgerParameters")?,
@@ -377,13 +398,21 @@ pub fn draft_json(draft: &TransferDraft) -> Value {
             "root": to_hex(&r.root),
             "fee": r.fee,
             "feeRounds": r.fee_rounds,
-            "feeChain": r.fee_chain,
+            "feeChains": shares_json(&r.fee_chains),
             "dustHeight": r.dust_height,
             "dustTime": r.dust_time,
             "goodUntil": r.good_until,
             "ttl": r.ttl,
         },
     })
+}
+
+/// The chains that pay a fee, as the web wallet's reference writes them: `[{ chain, pays }]`, in the order taken.
+pub fn shares_json(shares: &[crate::FeeShare]) -> Value {
+    shares
+        .iter()
+        .map(|s| json!({ "chain": s.chain, "pays": s.pays }))
+        .collect()
 }
 
 /// Each case of `input` drafted with its seed's stream: `{ "cases": [{ transaction, review }] }`.
@@ -434,7 +463,7 @@ pub fn draft_unshielded_case<R: rand::Rng + CryptoRng>(
     draft_unshielded_transfer_with(
         &keys,
         &unshielded_spend(input, &request.token_type)?,
-        &dust_fee(input)?,
+        &case_dust_fees(input, case)?,
         text(input, "network")?,
         &request,
         &bytes(input, "ledgerParameters")?,
@@ -461,7 +490,7 @@ pub fn unshielded_draft_json(draft: &UnshieldedTransferDraft) -> Value {
             "syncedHeight": r.synced_height,
             "fee": r.fee,
             "feeRounds": r.fee_rounds,
-            "feeChain": r.fee_chain,
+            "feeChains": shares_json(&r.fee_chains),
             "dustHeight": r.dust_height,
             "dustTime": r.dust_time,
             "goodUntil": r.good_until,

@@ -1,0 +1,183 @@
+{
+ "about": "Dust fee choice cases with Dust the transaction already carries, for a dApp's fee: expected results from midnight-wallet c553042's selection ported onto abstract coins (reference.mjs carried). price: baseFee = base; the fee with n Dust inputs = base + intent + perSpend*n; existingDust = existing, netted on every pass; the shares add up to the fee less existing. An empty taken list with ok true: the transaction's own Dust covers its fee, no chain is taken and no intent is added. Pool order: ascending index; equal values keep that order. reason: 'exhausted' or 'declined', as in fee-cases.json. Values in specks, as decimal strings.",
+ "cases": [
+  {
+   "name": "the use case: a 0.2 DUST allowance toward a 0.5 DUST fee takes chains for 0.3 DUST",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "100000000000000"
+    },
+    {
+     "id": "b",
+     "index": 2,
+     "value": "250000000000000"
+    },
+    {
+     "id": "c",
+     "index": 3,
+     "value": "1000000000000000"
+    }
+   ],
+   "price": {
+    "base": "500000000000000",
+    "intent": "0",
+    "perSpend": "0",
+    "existing": "200000000000000"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "500000000000000",
+    "passes": 1,
+    "taken": [
+     {
+      "id": "a",
+      "pays": "100000000000000"
+     },
+     {
+      "id": "b",
+      "pays": "200000000000000"
+     }
+    ]
+   }
+  },
+  {
+   "name": "the carried Dust covers the whole fee: no chain is taken",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "1000"
+    }
+   ],
+   "price": {
+    "base": "500",
+    "intent": "50",
+    "perSpend": "40",
+    "existing": "600"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "500",
+    "passes": 0,
+    "taken": []
+   }
+  },
+  {
+   "name": "the carried Dust covers the whole fee and no chain is free: no refusal",
+   "coins": [],
+   "price": {
+    "base": "500",
+    "intent": "50",
+    "perSpend": "40",
+    "existing": "500"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "500",
+    "passes": 0,
+    "taken": []
+   }
+  },
+  {
+   "name": "the carried Dust and a second pass as the price grows",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "400"
+    },
+    {
+     "id": "b",
+     "index": 2,
+     "value": "1000"
+    }
+   ],
+   "price": {
+    "base": "500",
+    "intent": "50",
+    "perSpend": "100",
+    "existing": "200"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "750",
+    "passes": 2,
+    "taken": [
+     {
+      "id": "a",
+      "pays": "400"
+     },
+     {
+      "id": "b",
+      "pays": "150"
+     }
+    ]
+   }
+  },
+  {
+   "name": "the carried Dust leaves a shortfall the chains cannot cover",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "100"
+    }
+   ],
+   "price": {
+    "base": "500",
+    "intent": "50",
+    "perSpend": "40",
+    "existing": "200"
+   },
+   "expected": {
+    "ok": false,
+    "reason": "exhausted"
+   }
+  },
+  {
+   "name": "the carried Dust leaves a shortfall and no chain is free",
+   "coins": [],
+   "price": {
+    "base": "500",
+    "intent": "50",
+    "perSpend": "40",
+    "existing": "200"
+   },
+   "expected": {
+    "ok": false,
+    "reason": "exhausted"
+   }
+  },
+  {
+   "name": "the carried Dust, then only a coin worth 0 left: declined",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "100"
+    },
+    {
+     "id": "z",
+     "index": 2,
+     "value": "0"
+    }
+   ],
+   "price": {
+    "base": "500",
+    "intent": "50",
+    "perSpend": "40",
+    "existing": "200"
+   },
+   "expected": {
+    "ok": false,
+    "reason": "declined"
+   }
+  }
+ ]
+}

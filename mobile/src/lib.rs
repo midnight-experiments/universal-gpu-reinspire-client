@@ -10,12 +10,16 @@
 //! - the unproved transaction of a shielded transfer with its Dust fee (`draftTransfer`), a proved transaction's hash
 //!   (`transactionHash`), and the wallet's check of a proved transaction before it goes to the node
 //!   (`checkWellFormed`): `transfer.rs`;
+//! - the Dust chains that pay a fee, chosen among those that can pay as midnight-wallet chooses them, and the intent
+//!   that spends them (`FeeShare`, what each chain pays): `fee.rs`;
 //! - the unproved transaction of an unshielded transfer, signed with the wallet's Night key, with its Dust fee
 //!   (`draftUnshieldedTransfer`): `unshielded.rs`;
 //! - with the feature `prover`, the ledger's own prover (`provingMaterialFiles`, `ProvingMaterial`, `prove`): `prove.rs`;
 //!   and the proofs of a transfer, and of a dApp's fee and circuits, at a proof server: the bodies of their requests
 //!   and what is made of the answers (`ProofServerRequests`, `circuitCheckBody`, `circuitCheckAnswer`,
-//!   `circuitProveBody`, `circuitProofAnswer`): `prove_server.rs`.
+//!   `circuitProveBody`, `circuitProofAnswer`): `prove_server.rs`;
+//! - the global allocator, which clears every block the library's heap frees, so no freed block holds a secret:
+//!   `clearing.rs`.
 //!
 //! Conventions of every function: bytes are `Vec<u8>` (`Data` in Swift); a field element (a Dust public key, a Dust
 //! nonce, commitment or nullifier, a tree node) is its 32 bytes little-endian, as the web wallet's `bigIntToLe(x, 32)`;
@@ -32,6 +36,8 @@ mod balance;
 pub mod check;
 #[cfg(feature = "prover")]
 mod circuits;
+mod clearing;
+mod fee;
 mod keys;
 mod ledger;
 #[cfg(feature = "prover")]
@@ -45,6 +51,7 @@ mod unshielded;
 pub use balance::*;
 #[cfg(feature = "prover")]
 pub use circuits::*;
+pub use fee::*;
 pub use keys::*;
 pub use ledger::*;
 pub use pir::*;

@@ -7,20 +7,22 @@
 //! 1. **The shielded part**: each coin is spent from a one-use Zswap local state built from its path alone (the updates
 //!    left of its position, the coin, the updates right of it), whose root must be the root of the wallet's last sync;
 //!    then the payment, encrypted to the recipient, and the change back to this wallet.
-//! 2. **The fee**: the Dust coin is spent from a one-use Dust local state built from its two paths (the generation tree
-//!    and the commitment tree), whose roots must be the Dust sync's. The spend goes in an intent of its own, at the
-//!    segment the caller gives (1 for a shielded transfer; 2 for an unshielded one, whose offer is in the intent at
-//!    segment 1, see `unshielded.rs`), dated at the Dust sync's block time; its fee is raised until it covers the merged
-//!    transaction's `feesWithMargin(parameters, 5)`.
+//! 2. **The fee**: paid by the Dust chains that can pay now, chosen among them as midnight-wallet chooses (`fee.rs`):
+//!    the smallest worth more than 0 first, as many as the fee takes. Each chain taken is spent from a one-use Dust
+//!    local state built from its two paths (the generation tree and the commitment tree), whose roots must be the Dust
+//!    sync's. The spends go in one set of Dust actions in an intent of its own, at the segment the caller gives (1 for
+//!    a shielded transfer; 2 for an unshielded one, whose offer is in the intent at segment 1, see `unshielded.rs`),
+//!    dated at the Dust sync's block time; the fee covers the merged transaction's `feesWithMargin(parameters, 5)`.
 //!
-//! What Swift passes is public: the coins to spend with their paths and the root, the Dust coin with its two paths and
-//! roots, the recipient's address, the amount, the ledger parameters and the time. The secret keys stay in
+//! What Swift passes is public: the coins to spend with their paths and the root, the Dust chains with their two paths
+//! and roots, the recipient's address, the amount, the ledger parameters and the time. The secret keys stay in
 //! `WalletKeys`.
 //!
 //! **The unproved transaction is a secret.** The inputs of its proofs hold the coin secret key (each Zswap spend) and
 //! the Dust secret key (the Dust spend), which the prover needs. Its bytes go to the prover and nowhere else: never to a
 //! log, a file, a screenshot, or a server other than the prover the wallet's owner runs.
 
+use crate::fee::{FeeIntentError, FeePool, FeeShare, dust_fee_intent};
 use crate::keys::{prefix, scale_compact};
 use crate::ledger::{coin_info, generation, parameters, qualified};
 use crate::{
@@ -31,10 +33,8 @@ use base_crypto::time::Timestamp;
 use bech32::Bech32m;
 use bech32::primitives::decode::CheckedHrpstring;
 use coin_structure::coin::{Info, PublicKey as CoinPublicKey, ShieldedTokenType};
-use ledger::dust::{DustActions, DustLocalState};
-use ledger::structure::{
-    Intent, LedgerParameters, LedgerState, ProofMarker, ProofPreimageMarker, Signature, Transaction,
-};
+use ledger::dust::DustLocalState;
+use ledger::structure::{LedgerParameters, LedgerState, ProofMarker, ProofPreimageMarker, Signature, Transaction};
 use ledger::verify::WellFormedStrictness;
 use rand::{CryptoRng, Rng};
 use serialize::{Deserializable, Serializable, tagged_deserialize, tagged_serialize};
@@ -85,8 +85,9 @@ pub struct ShieldedSpend {
     pub height: u64,
 }
 
-/// The Dust coin that pays the fee, as the web wallet's `FeeChain`: a chain's last coin, its Night record, and both its
-/// paths, read at one height of the Dust sync, with that height's roots, block time and Dust parameters.
+/// A Dust chain that can pay a fee, as the web wallet's `FeeChain`: its last coin, its Night record, and both its paths,
+/// read at one height of the Dust sync, with that height's roots, block time and Dust parameters. A draft takes every
+/// chain that can pay now, all read at the same height.
 #[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
 pub struct DustFee {
     /// The chain's last coin; its owner is the wallet's Dust public key.
@@ -148,14 +149,15 @@ pub struct TransferReview {
     /// The height whose Zswap root every input states, and that root (32 bytes little-endian).
     pub root_height: u64,
     pub root: Vec<u8>,
-    /// The fee, in specks (a decimal string), and how many rounds it took to settle.
+    /// The fee, in specks (a decimal string), and how many passes the choice of the Dust took.
     pub fee: String,
     pub fee_rounds: u32,
-    /// The Dust chain that pays, by its generation index; the height and time its spend is dated at.
-    pub fee_chain: u64,
+    /// The Dust chains that pay, in the order taken, with what each pays (together the fee); the height and time
+    /// their spends are dated at.
+    pub fee_chains: Vec<FeeShare>,
     pub dust_height: u64,
     pub dust_time: u64,
-    /// Until when the chain takes the Dust spend: its declared time plus the grace period.
+    /// Until when the chain takes the Dust spends: their declared time plus the grace period.
     pub good_until: u64,
     /// When the transfer's intent stops being valid.
     pub ttl: u64,
@@ -173,18 +175,18 @@ pub struct TransferDraft {
 
 /// `draftTransfer(platform, keys, shielded, dust, settings, request, ledgerParameters)` up to the unproved transaction:
 /// the coins of `shielded` spent, `request.amount` paid to `request.to` and the rest returned, the fee paid by the Dust
-/// coin of `dust`, on network `network_id`. `ledger_parameters` are the parameters in force, serialized (the core's
+/// chains of `dust` (every chain that can pay now) that midnight-wallet's choice takes, on network `network_id`. `ledger_parameters` are the parameters in force, serialized (the core's
 /// parameters route, as the last sync read it); `now` is the time in seconds since 1970. The intent is valid for 30
 /// minutes from `now`. Refuses, with the reason, as the web wallet does: a wallet with no Dust key, an address of
 /// another network, coins of more than one token type, an amount not between 1 and the coins' total, a path that does
-/// not lead to its root, a Dust coin whose paths are too old for the chain to take a spend dated then (less than a
-/// minute left of the grace period), a fee the coin cannot pay.
+/// not lead to its root, no Dust chain, Dust chains not of one Dust sync, Dust paths too old for the chain to take a
+/// spend dated then (less than a minute left of the grace period), a fee the chains do not cover.
 #[uniffi::export]
 #[allow(clippy::too_many_arguments)]
 pub fn draft_transfer(
     keys: Arc<WalletKeys>,
     shielded: ShieldedSpend,
-    dust: DustFee,
+    dust: Vec<DustFee>,
     network_id: String,
     request: TransferRequest,
     ledger_parameters: Vec<u8>,
@@ -209,7 +211,7 @@ pub fn draft_transfer(
 pub(crate) fn draft_transfer_with<R: Rng + CryptoRng + ?Sized>(
     keys: &WalletKeys,
     shielded: &ShieldedSpend,
-    dust: &DustFee,
+    dust: &[DustFee],
     network_id: &str,
     request: &TransferRequest,
     ledger_parameters: &[u8],
@@ -234,9 +236,9 @@ pub(crate) fn draft_transfer_with<R: Rng + CryptoRng + ?Sized>(
         storage::storage::HashMap::new(),
     );
 
-    // The fee, from the Dust coin given.
+    // The fee, from the Dust chains given.
     let ttl = now.saturating_add(INTENT_TTL_SECONDS);
-    let (paid, good_until) = pay_fee(
+    let paid = pay_fee(
         keys,
         network_id,
         &base,
@@ -264,10 +266,10 @@ pub(crate) fn draft_transfer_with<R: Rng + CryptoRng + ?Sized>(
             root: shielded.root.clone(),
             fee: paid.fee.to_string(),
             fee_rounds: paid.rounds,
-            fee_chain: dust.generation_index,
-            dust_height: dust.height,
-            dust_time: dust.block_time,
-            good_until,
+            fee_chains: paid.shares,
+            dust_height: paid.dust_height,
+            dust_time: paid.dust_time,
+            good_until: paid.good_until,
             ttl,
         },
     })
@@ -530,44 +532,94 @@ fn collapsed_update(start: u64, end: u64, hashes: &[[u8; 32]]) -> Result<MerkleT
 
 // ---- The fee (`dust.ts`) ----
 
-/// The fee step of `draftTransfer`: `base` with its fee paid by the Dust coin of `dust`, in an intent at `segment`
-/// valid until `ttl`, priced under `ledger_parameters` (serialized). Returns the paid transaction and until when the
-/// chain takes its Dust spend (the declared time plus the grace period). Refused, as `draftTransfer` refuses: Dust paths
-/// with less than a minute left of the grace period at `now`, a Dust coin that is not this wallet's or whose paths do
-/// not lead to their roots, ledger parameters that do not deserialize, a fee the coin cannot pay.
+/// The refusal of a draft given no Dust chain.
+pub(crate) const NO_DUST_CHAIN: &str = "no Dust chain of this wallet can pay a fee now: each is waiting for a sync to \
+                                        read its paths, or pays a transfer not settled yet";
+
+/// `base` with its fee paid, and what the review shows of the payment.
+pub(crate) struct PaidTransaction {
+    pub(crate) transaction: UnprovenTransaction,
+    /// Specks.
+    pub(crate) fee: u128,
+    /// The passes the choice of the Dust took.
+    pub(crate) rounds: u32,
+    /// The chains that pay, in the order taken, with what each pays.
+    pub(crate) shares: Vec<FeeShare>,
+    /// The Dust sync's height and block time the spends are dated at, and until when the chain takes them (the
+    /// declared time plus the grace period).
+    pub(crate) dust_height: u64,
+    pub(crate) dust_time: u64,
+    pub(crate) good_until: u64,
+}
+
+/// The fee step of `draftTransfer`: `base` with its fee paid by Dust chains of `dust` (every chain that can pay now),
+/// chosen as midnight-wallet chooses them (`fee.rs`), in an intent at `segment` valid until `ttl`, priced on the
+/// proof-erased merge under `ledger_parameters` (serialized) with `feesWithMargin(parameters, 5)`, as the wallet SDK
+/// prices an unproven transaction. Refused, as `draftTransfer` refuses: no chain, chains not of one Dust sync or one
+/// given twice, Dust paths with less than a minute left of the grace period at `now`, a Dust coin that is not this
+/// wallet's, made after its paths' height or whose paths do not lead to their roots, ledger parameters that do not
+/// deserialize, a fee the chains do not cover.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn pay_fee<R: Rng + CryptoRng + ?Sized>(
     keys: &WalletKeys,
     network_id: &str,
     base: &UnprovenTransaction,
-    dust: &DustFee,
+    dust: &[DustFee],
     ledger_parameters: &[u8],
     now: u64,
     ttl: u64,
     segment: u16,
     rng: &mut R,
-) -> Result<(PaidTransaction, u64), PsError> {
-    let grace = dust.parameters.dust_grace_period_seconds;
-    let good_until = dust.block_time.saturating_add(grace);
-    if now.saturating_add(DUST_TIME_IN_HAND_SECONDS) > good_until {
+) -> Result<PaidTransaction, PsError> {
+    if dust.is_empty() {
+        return Err(failed(NO_DUST_CHAIN));
+    }
+    let pool = FeePool::of(keys, dust)?;
+    if now.saturating_add(DUST_TIME_IN_HAND_SECONDS) > pool.good_until {
         return Err(failed(format!(
             "the Dust paths are of {} (seconds since 1970), too old for the chain to take a spend dated then: sync again",
-            dust.block_time
+            pool.block_time
         )));
     }
-    let from = fee_chain(keys, dust)?;
-    let local = dust_local_state(keys, dust)?;
     let parameters: LedgerParameters = tagged_deserialize(&mut &ledger_parameters[..])
         .map_err(|_| failed("the ledger parameters do not deserialize"))?;
-    let paid = pay_fee_with_dust(keys, network_id, base, &local, &from, ttl, &parameters, segment, rng)?;
-    Ok((paid, good_until))
+    let erased_base = base.erase_proofs();
+    let base_fee = erased_base
+        .fees_with_margin(&parameters, FEE_BLOCKS_MARGIN)
+        .map_err(|e| failed(format!("the fee cannot be computed: {e:?}")))?;
+    let price = |balancing: &UnprovenTransaction| {
+        erased_base
+            .merge(&balancing.erase_proofs())
+            .map_err(|_| failed("the fee's intent does not merge"))?
+            .fees_with_margin(&parameters, FEE_BLOCKS_MARGIN)
+            .map_err(|e| failed(format!("the fee cannot be computed: {e:?}")))
+    };
+    // A transfer carries no Dust of its own.
+    let paid = dust_fee_intent(keys, network_id, &pool, ttl, segment, base_fee, 0, price, rng).map_err(|e| match e {
+        FeeIntentError::DustTooLow(reason) => failed(reason),
+        FeeIntentError::Failed(e) => e,
+    })?;
+    let transaction = match &paid.balancing {
+        Some(balancing) => base
+            .merge(balancing)
+            .map_err(|_| failed("the fee's intent does not merge"))?,
+        None => base.clone(),
+    };
+    Ok(PaidTransaction {
+        transaction,
+        fee: paid.fee,
+        rounds: paid.rounds,
+        shares: paid.shares,
+        dust_height: pool.height,
+        dust_time: pool.block_time,
+        good_until: pool.good_until,
+    })
 }
 
-/// The coin that pays, with what it is worth at the declared time, as the web wallet's `FeeChain`.
+/// A chain's last coin, with what it is worth at the declared time, as the web wallet's `FeeChain`.
 pub(crate) struct FeeChain {
-    coin: ledger::dust::QualifiedDustOutput,
-    value: u128,
-    ctime: Timestamp,
+    pub(crate) coin: ledger::dust::QualifiedDustOutput,
+    pub(crate) value: u128,
 }
 
 /// As `feeChains` takes a chain: a coin of this wallet made before the declared time, and its value then.
@@ -582,13 +634,12 @@ pub(crate) fn fee_chain(keys: &WalletKeys, dust: &DustFee) -> Result<FeeChain, P
         return Err(failed("the Dust coin was made after the height its paths were read at"));
     }
     let coin = qualified(&dust.coin)?;
-    let ctime = Timestamp::from_secs(dust.block_time);
     let value = ledger::dust::DustOutput::from(coin).updated_value(
         &generation(&dust.generation_info)?,
-        ctime,
+        Timestamp::from_secs(dust.block_time),
         &parameters(&dust.parameters)?,
     );
-    Ok(FeeChain { coin, value, ctime })
+    Ok(FeeChain { coin, value })
 }
 
 /// `dustLocalState(ledger, keys, wallet, chain)`: the one-use local state that holds the coin and its Night record,
@@ -661,131 +712,6 @@ pub(crate) fn dust_local_state(keys: &WalletKeys, dust: &DustFee) -> Result<Dust
     local
         .add_utxo(&coin.nullifier(secret), &coin, None)
         .map_err(|_| failed("the Dust coin does not add"))
-}
-
-pub(crate) struct PaidTransaction {
-    pub(crate) transaction: UnprovenTransaction,
-    pub(crate) fee: u128,
-    pub(crate) rounds: u32,
-}
-
-/// The unproved intent that pays a fee, as the web wallet's `FeeIntent`: the transaction holding it alone, the fee
-/// paid (specks) and the rounds it took.
-pub(crate) struct FeeIntent {
-    pub(crate) balancing: UnprovenTransaction,
-    pub(crate) fee: u128,
-    pub(crate) rounds: u32,
-}
-
-/// Why a fee intent was not made: the Dust coin holds less than the fee (the web wallet's `DustTooLow`), or another
-/// failure.
-pub(crate) enum FeeIntentError {
-    DustTooLow(String),
-    Failed(PsError),
-}
-
-/// `dustFeeIntent(ledger, keys, { network, local, from, ttl, segment, price })`: an intent at `segment`, valid until
-/// `ttl`, whose Dust actions, dated at the declared time, spend the coin for a fee raised in up to six rounds until it
-/// covers `price` of the transaction holding the intent alone (the caller prices the whole the intent joins).
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn dust_fee_intent<R: Rng + CryptoRng + ?Sized>(
-    keys: &WalletKeys,
-    network_id: &str,
-    local: &DustLocalState<InMemoryDB>,
-    from: &FeeChain,
-    ttl: u64,
-    segment: u16,
-    mut price: impl FnMut(&UnprovenTransaction) -> Result<u128, PsError>,
-    rng: &mut R,
-) -> Result<FeeIntent, FeeIntentError> {
-    let secret = keys.dust().map_err(FeeIntentError::Failed)?;
-    let mut v_fee: u128 = 0;
-    for round in 1..=6 {
-        if v_fee > from.value {
-            return Err(FeeIntentError::DustTooLow(format!(
-                "the fee, {v_fee} specks, is more than the Dust coin holds at the declared time ({})",
-                from.value
-            )));
-        }
-        let (_, spend) = local.spend(secret, &from.coin, v_fee, from.ctime).map_err(|e| {
-            FeeIntentError::Failed(match e {
-                ledger::dust::DustSpendError::NotEnoughDust { available, required } => failed(format!(
-                    "the Dust coin holds {available} specks at the declared time, less than the fee's {required}"
-                )),
-                _ => failed("the Dust coin cannot be spent"),
-            })
-        })?;
-        let mut intent = Intent::<Signature, ProofPreimageMarker, PedersenRandomness, InMemoryDB>::new(
-            rng,
-            None,
-            None,
-            vec![],
-            vec![],
-            vec![],
-            None,
-            Timestamp::from_secs(ttl),
-        );
-        intent.dust_actions = Some(Sp::new(DustActions {
-            spends: vec![spend].into(),
-            registrations: vec![].into(),
-            ctime: from.ctime,
-        }));
-        let balancing = UnprovenTransaction::new(
-            network_id,
-            [(segment, intent)].into_iter().collect(),
-            None,
-            storage::storage::HashMap::new(),
-        );
-        let fee = price(&balancing).map_err(FeeIntentError::Failed)?;
-        if v_fee >= fee {
-            return Ok(FeeIntent {
-                balancing,
-                fee: v_fee,
-                rounds: round,
-            });
-        }
-        v_fee = fee;
-    }
-    Err(FeeIntentError::Failed(failed(
-        "the Dust fee did not settle in six rounds",
-    )))
-}
-
-/// `payFeeWithDust(ledger, keys, { network, base, local, from, ttl, parameters, segment })`: `base` with its fee paid
-/// by the coin, in an intent of its own at `segment` (`dust_fee_intent`), priced on the proof-erased merge, as the
-/// wallet SDK prices an unproven transaction.
-#[allow(clippy::too_many_arguments)]
-fn pay_fee_with_dust<R: Rng + CryptoRng + ?Sized>(
-    keys: &WalletKeys,
-    network_id: &str,
-    base: &UnprovenTransaction,
-    local: &DustLocalState<InMemoryDB>,
-    from: &FeeChain,
-    ttl: u64,
-    parameters: &LedgerParameters,
-    segment: u16,
-    rng: &mut R,
-) -> Result<PaidTransaction, PsError> {
-    let erased_base = base.erase_proofs();
-    let price = |balancing: &UnprovenTransaction| {
-        erased_base
-            .merge(&balancing.erase_proofs())
-            .map_err(|_| failed("the fee's intent does not merge"))?
-            .fees_with_margin(parameters, FEE_BLOCKS_MARGIN)
-            .map_err(|e| failed(format!("the fee cannot be computed: {e:?}")))
-    };
-    let paid = dust_fee_intent(keys, network_id, local, from, ttl, segment, price, rng).map_err(|e| match e {
-        FeeIntentError::DustTooLow(reason) => failed(reason),
-        FeeIntentError::Failed(e) => e,
-    })?;
-    let transaction = base
-        .merge(&paid.balancing)
-        .map_err(|_| failed("the fee's intent does not merge"))?;
-    Ok(PaidTransaction {
-        transaction,
-        fee: paid.fee,
-        rounds: paid.rounds,
-    })
 }
 
 /// A proved, signed and bound transaction (bytes of a `Transaction<Signature, ProofMarker, PureGeneratorPedersen>`, as

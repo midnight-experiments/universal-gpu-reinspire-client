@@ -1,0 +1,433 @@
+{
+ "about": "Dust fee choice cases, expected results from midnight-wallet c553042's selection ported onto abstract coins (reference.mjs). price: baseFee = base; the fee with n Dust inputs = base + intent + perSpend*n; existingDust 0. Pool order: ascending index; equal values keep that order. reason: 'exhausted' (no coin left in either order) or 'declined' (only coins worth 0 left under smallest first; no retry). Values in specks, as decimal strings.",
+ "cases": [
+  {
+   "name": "one coin holds the fee: the smallest worth more than 0 pays",
+   "coins": [
+    {
+     "id": "c7",
+     "index": 7,
+     "value": "5000"
+    },
+    {
+     "id": "c3",
+     "index": 3,
+     "value": "900"
+    },
+    {
+     "id": "c9",
+     "index": 9,
+     "value": "2000"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "40"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "290",
+    "passes": 1,
+    "taken": [
+     {
+      "id": "c3",
+      "pays": "290"
+     }
+    ]
+   }
+  },
+  {
+   "name": "coins worth less than the fee taken first, completed by the next",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "100"
+    },
+    {
+     "id": "b",
+     "index": 2,
+     "value": "1000"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "40"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "330",
+    "passes": 1,
+    "taken": [
+     {
+      "id": "a",
+      "pays": "100"
+     },
+     {
+      "id": "b",
+      "pays": "230"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a second pass when the price grows past the first pass's coins",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "250"
+    },
+    {
+     "id": "b",
+     "index": 2,
+     "value": "1000"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "40"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "330",
+    "passes": 2,
+    "taken": [
+     {
+      "id": "a",
+      "pays": "250"
+     },
+     {
+      "id": "b",
+      "pays": "80"
+     }
+    ]
+   }
+  },
+  {
+   "name": "two passes over four coins take three",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "100"
+    },
+    {
+     "id": "b",
+     "index": 2,
+     "value": "150"
+    },
+    {
+     "id": "c",
+     "index": 3,
+     "value": "1000"
+    },
+    {
+     "id": "d",
+     "index": 4,
+     "value": "5000"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "40"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "370",
+    "passes": 2,
+    "taken": [
+     {
+      "id": "a",
+      "pays": "100"
+     },
+     {
+      "id": "b",
+      "pays": "150"
+     },
+     {
+      "id": "c",
+      "pays": "120"
+     }
+    ]
+   }
+  },
+  {
+   "name": "smallest first runs out: the retry takes the largest first",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "60"
+    },
+    {
+     "id": "b",
+     "index": 2,
+     "value": "60"
+    },
+    {
+     "id": "c",
+     "index": 3,
+     "value": "60"
+    },
+    {
+     "id": "d",
+     "index": 4,
+     "value": "60"
+    },
+    {
+     "id": "e",
+     "index": 5,
+     "value": "500"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "100"
+   },
+   "expected": {
+    "ok": true,
+    "order": "largest-first",
+    "fee": "350",
+    "passes": 1,
+    "taken": [
+     {
+      "id": "e",
+      "pays": "350"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a coin worth 0 left in the pool: smallest first declines, no retry",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "60"
+    },
+    {
+     "id": "b",
+     "index": 2,
+     "value": "60"
+    },
+    {
+     "id": "c",
+     "index": 3,
+     "value": "60"
+    },
+    {
+     "id": "d",
+     "index": 4,
+     "value": "60"
+    },
+    {
+     "id": "e",
+     "index": 5,
+     "value": "500"
+    },
+    {
+     "id": "z",
+     "index": 6,
+     "value": "0"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "100"
+   },
+   "expected": {
+    "ok": false,
+    "reason": "declined"
+   }
+  },
+  {
+   "name": "coins worth 0 are never taken",
+   "coins": [
+    {
+     "id": "z",
+     "index": 1,
+     "value": "0"
+    },
+    {
+     "id": "a",
+     "index": 2,
+     "value": "1000"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "40"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "290",
+    "passes": 1,
+    "taken": [
+     {
+      "id": "a",
+      "pays": "290"
+     }
+    ]
+   }
+  },
+  {
+   "name": "not enough in either order",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "100"
+    },
+    {
+     "id": "b",
+     "index": 2,
+     "value": "100"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "40"
+   },
+   "expected": {
+    "ok": false,
+    "reason": "exhausted"
+   }
+  },
+  {
+   "name": "no coin at all",
+   "coins": [],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "40"
+   },
+   "expected": {
+    "ok": false,
+    "reason": "exhausted"
+   }
+  },
+  {
+   "name": "equal values keep the pool's order (ascending generation index)",
+   "coins": [
+    {
+     "id": "p",
+     "index": 7,
+     "value": "500"
+    },
+    {
+     "id": "q",
+     "index": 3,
+     "value": "500"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "40"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "290",
+    "passes": 1,
+    "taken": [
+     {
+      "id": "q",
+      "pays": "290"
+     }
+    ]
+   }
+  },
+  {
+   "name": "the cost of each spend leaves two coins short though they hold the fee: a third is taken",
+   "coins": [
+    {
+     "id": "a",
+     "index": 1,
+     "value": "200"
+    },
+    {
+     "id": "b",
+     "index": 2,
+     "value": "260"
+    },
+    {
+     "id": "c",
+     "index": 3,
+     "value": "1000"
+    }
+   ],
+   "price": {
+    "base": "200",
+    "intent": "50",
+    "perSpend": "100"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "550",
+    "passes": 2,
+    "taken": [
+     {
+      "id": "a",
+      "pays": "200"
+     },
+     {
+      "id": "b",
+      "pays": "260"
+     },
+     {
+      "id": "c",
+      "pays": "90"
+     }
+    ]
+   }
+  },
+  {
+   "name": "the use case: chain 1051 (NIGHT spent, 3,857.2 DUST) is smaller than chain 1052 (25,005 DUST) and pays",
+   "coins": [
+    {
+     "id": "1052",
+     "index": 1052,
+     "value": "25005000000000000000"
+    },
+    {
+     "id": "1051",
+     "index": 1051,
+     "value": "3857200000000000000"
+    }
+   ],
+   "price": {
+    "base": "300000000000000",
+    "intent": "45500000000000",
+    "perSpend": "40000000000000"
+   },
+   "expected": {
+    "ok": true,
+    "order": "smallest-first",
+    "fee": "385500000000000",
+    "passes": 1,
+    "taken": [
+     {
+      "id": "1051",
+      "pays": "385500000000000"
+     }
+    ]
+   }
+  }
+ ]
+}
